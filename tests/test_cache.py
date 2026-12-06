@@ -268,6 +268,39 @@ def test_parse_cache_tracks_transitive_typescript_configuration(tmp_path, relati
     assert ("app.App", "a.target.Target", "import") not in second.to_edge_tuples()
 
 
+@pytest.mark.parametrize("output_directory", ["build", "dist", "target", "coverage"])
+@pytest.mark.parametrize("configuration_name", ["tsconfig.json", "jsconfig.json"])
+@pytest.mark.parametrize("explicit_files", [False, True])
+def test_parse_cache_tracks_configuration_for_sources_in_output_directories(
+    tmp_path, output_directory, configuration_name, explicit_files,
+):
+    output = tmp_path / output_directory
+    output.mkdir()
+    app = output / "app.ts"
+    app.write_text('import { Target } from "@target"; export class App extends Target {}\n')
+    for name in ("a", "b"):
+        (tmp_path / f"{name}.ts").write_text("export class Target {}\n")
+    configuration = output / configuration_name
+    configuration.write_text('{"compilerOptions":{"paths":{"@target":["../a.ts"]}}}')
+    options = {
+        "language": "typescript",
+        "files": [str(app), str(tmp_path / "a.ts"), str(tmp_path / "b.ts")]
+        if explicit_files else None,
+        "exclude_tests": explicit_files,
+    }
+    first = parse(str(tmp_path), **options)
+    assert (f"{output_directory}.app.App", "a.Target", "import") in first.to_edge_tuples()
+
+    configuration.write_text(configuration.read_text().replace("../a.ts", "../b.ts"))
+    newer = configuration.stat().st_mtime + 2
+    os.utime(configuration, (newer, newer))
+    cached = parse(str(tmp_path), **options)
+    fresh = parse(str(tmp_path), use_cache=False, **options)
+
+    assert (f"{output_directory}.app.App", "b.Target", "import") in fresh.to_edge_tuples()
+    assert cached == fresh
+
+
 def test_typescript_configuration_scan_is_bounded_and_contained(tmp_path, monkeypatch):
     from arcade_agent.parsers import typescript_resolution
 
@@ -314,6 +347,73 @@ def test_typescript_configuration_scan_handles_deep_references(tmp_path):
     files = _typescript_configuration_files(tmp_path)
 
     assert len(files) == depth + 1
+
+
+@pytest.mark.parametrize("relation", ["extends", "references"])
+def test_cache_key_tracks_output_source_configuration_dependencies(tmp_path, relation):
+    output = tmp_path / "build"
+    output.mkdir()
+    source = output / "src" / "app.ts"
+    source.parent.mkdir()
+    source.write_text("export class App {}\n")
+    config = {"extends": "./base.json"} if relation == "extends" else {
+        "references": [{"path": "./base.json"}],
+    }
+    (output / "tsconfig.json").write_text(json.dumps(config))
+    dependency = output / "base.json"
+    dependency.write_text('{}')
+    first = cache_key(str(tmp_path), "typescript", [str(source)])
+
+    dependency.write_text('{"compilerOptions":{"baseUrl":"src"}}')
+    newer = dependency.stat().st_mtime + 2
+    os.utime(dependency, (newer, newer))
+
+    assert cache_key(str(tmp_path), "typescript", [str(source)]) != first
+
+
+@pytest.mark.parametrize(
+    "directory", ["build", "dist", "target", "coverage", ".git", "node_modules", ".venv"],
+)
+def test_cache_key_ignores_unrelated_configuration_in_excluded_trees(tmp_path, directory):
+    source = tmp_path / "app.ts"
+    source.write_text("export class App {}\n")
+    unrelated = tmp_path / directory / "unrelated" / "tsconfig.json"
+    unrelated.parent.mkdir(parents=True)
+    unrelated.write_text('{}')
+    first = cache_key(str(tmp_path), "typescript", [str(source)])
+
+    unrelated.write_text('{"compilerOptions":{"baseUrl":"src"}}')
+    newer = unrelated.stat().st_mtime + 2
+    os.utime(unrelated, (newer, newer))
+
+    assert cache_key(str(tmp_path), "typescript", [str(source)]) == first
+
+
+def test_typescript_source_configuration_scan_is_bounded_and_contained(tmp_path, monkeypatch):
+    from arcade_agent.parsers import typescript_resolution
+
+    output = tmp_path / "build"
+    output.mkdir()
+    (output / "tsconfig.json").write_text('{}')
+    (output / "jsconfig.json").write_text('{}')
+    outside = tmp_path.parent / f"{tmp_path.name}-outside"
+    outside.mkdir()
+    (outside / "tsconfig.json").write_text('{}')
+    (output / "linked").symlink_to(outside, target_is_directory=True)
+    original = typescript_resolution._read_json_object
+    reads = []
+
+    def record(path):
+        reads.append(path)
+        return original(path)
+
+    monkeypatch.setattr(typescript_resolution, "_read_json_object", record)
+    files = _typescript_configuration_files(tmp_path, [
+        str(output / "a.ts"), str(output / "b.ts"), str(output / "linked" / "app.ts"),
+    ])
+
+    assert files == {str(output / "tsconfig.json")}
+    assert reads == [output / "tsconfig.json"]
 
 
 def test_cache_key_ignores_unrelated_json(typescript_project):

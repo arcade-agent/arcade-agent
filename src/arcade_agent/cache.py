@@ -43,7 +43,9 @@ _CONFIG_SCAN_EXCLUDED_DIRS = {
 }
 
 
-def _typescript_configuration_files(root: Path) -> set[str]:
+def _typescript_configuration_files(
+    root: Path, source_files: list[str] | None = None,
+) -> set[str]:
     """Return manifests/configs that can change TypeScript graph identity."""
     root = root.resolve()
     configuration_files: set[str] = set()
@@ -66,6 +68,35 @@ def _typescript_configuration_files(root: Path) -> set[str]:
                 configuration_files.add(str(path))
                 if filename != "package.json":
                     pending.append(path)
+
+    # Explicit files and discovery with exclusions disabled can include sources
+    # in output directories. Match the resolver's nearest-config lookup without
+    # recursively scanning those otherwise excluded trees.
+    directories_seen: set[Path] = set()
+    for source in source_files or []:
+        try:
+            directory = Path(source).resolve().parent
+        except (OSError, RuntimeError):
+            continue
+        while directory.is_relative_to(root) and directory not in directories_seen:
+            directories_seen.add(directory)
+            found = False
+            for name in ("tsconfig.json", "jsconfig.json"):
+                try:
+                    candidate = directory / name
+                    if not candidate.is_file():
+                        continue
+                    found = True
+                    path = candidate.resolve()
+                except (OSError, RuntimeError):
+                    continue
+                if path.is_relative_to(root):
+                    configuration_files.add(str(path))
+                    pending.append(path)
+                break
+            if found:
+                break
+            directory = directory.parent
 
     resolver = typescript_resolution.TypeScriptModuleResolver(root, {}, [])
     visited: set[Path] = set()
@@ -159,7 +190,10 @@ def cache_key(
         Path(file_path).suffix in _TYPESCRIPT_SOURCE_SUFFIXES for file_path in file_paths
     )
     if tracks_typescript:
-        file_paths.update(_typescript_configuration_files(root))
+        typescript_sources = [
+            path for path in file_paths if Path(path).suffix in _TYPESCRIPT_SOURCE_SUFFIXES
+        ]
+        file_paths.update(_typescript_configuration_files(root, typescript_sources))
 
     for fp in sorted(file_paths):
         p = Path(fp)
