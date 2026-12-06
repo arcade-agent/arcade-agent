@@ -167,6 +167,25 @@ custom resolver plugins and external package-based config inheritance
 are outside its scope. Unsupported `${configDir}` and package `#imports` inputs produce
 diagnostics. See the CHANGELOG migration note before replacing TypeScript baselines.
 
+## Local Examples
+
+From the repository root with arcade-agent installed, run:
+
+```bash
+python examples/guard_quickstart.py
+python examples/polyglot_analysis.py
+```
+
+- [Architecture guardrail](examples/guard_quickstart.py) creates a layered Python
+  project, suggests where an API endpoint belongs, previews allowed and
+  forbidden imports, and checks the resulting architecture.
+- [Polyglot parsing](examples/polyglot_analysis.py) auto-detects Java and Python
+  with `language="multi"` and prints entity counts by language and the total
+  number of dependency edges.
+
+Both scripts create their sample files in temporary directories and run offline
+with the base installation.
+
 ## Example: ARCADE Core
 
 [ARCADE Core](https://github.com/usc-softarch/arcade_core) is a Java-based architecture recovery workbench from USC's Software Architecture Research Group. Running arcade-agent against it:
