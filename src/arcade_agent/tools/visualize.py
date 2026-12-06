@@ -57,8 +57,18 @@ def visualize(
 
     # Auto-detect format from extension
     if format is None:
-        ext_map = {".html": "html", ".dot": "dot", ".json": "json", ".rsf": "rsf", ".md": "mermaid"}
-        format = ext_map.get(output_path.suffix, "html")
+        ext_map = {
+            ".html": "html", ".dot": "dot", ".json": "json", ".rsf": "rsf",
+            ".md": "mermaid", ".mmd": "mermaid",
+        }
+        format = ext_map.get(output_path.suffix.lower(), "html")
+    else:
+        format = format.lower()
+
+    if format not in {"html", "dot", "json", "rsf", "mermaid"}:
+        raise ValueError(f"Unknown format: {format}. Use: html, dot, json, rsf, mermaid")
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     if format == "html":
         export_html(
@@ -77,7 +87,5 @@ def visualize(
     elif format == "mermaid":
         content = build_mermaid_diagram(architecture, dep_graph)
         output_path.write_text(content)
-    else:
-        raise ValueError(f"Unknown format: {format}. Use: html, dot, json, rsf, mermaid")
 
     return str(output_path)
