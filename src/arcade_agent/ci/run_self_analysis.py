@@ -39,7 +39,11 @@ def _smell_to_dict(smell: SmellInstance) -> dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run architecture self-analysis on a source tree")
+    parser = argparse.ArgumentParser(
+        prog="arcade-self-analysis",
+        description="Run architecture self-analysis on a source tree",
+    )
+    parser.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
         "--source",
         default=".",
