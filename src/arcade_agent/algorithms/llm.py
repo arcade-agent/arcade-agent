@@ -12,6 +12,12 @@ import subprocess
 
 MOCK_MODE = os.environ.get("ARCADE_MOCK", "").strip() in ("1", "true", "yes")
 CLAUDE_MODEL = os.environ.get("ARCADE_MODEL", "sonnet")
+_TRUTHY = ("1", "true", "yes")
+
+
+def is_llm_disabled() -> bool:
+    """Return True when external LLM calls are disabled via ``ARCADE_NO_LLM``."""
+    return os.environ.get("ARCADE_NO_LLM", "").strip().lower() in _TRUTHY
 
 
 class LLMUnavailableError(RuntimeError):
@@ -36,8 +42,10 @@ def ask_claude(
         The raw text response from Claude.
 
     Raises:
-        LLMUnavailableError: If the ``claude`` CLI is not on PATH.
+        LLMUnavailableError: If ``ARCADE_NO_LLM`` is enabled or ``claude`` CLI is not on PATH.
     """
+    if is_llm_disabled():
+        raise LLMUnavailableError("External LLM calls are disabled via ARCADE_NO_LLM")
     if MOCK_MODE:
         return "{}"
     if shutil.which("claude") is None:
@@ -95,6 +103,8 @@ def ask_claude_json(
     Returns:
         Parsed JSON dict from Claude's response.
     """
+    if is_llm_disabled():
+        raise LLMUnavailableError("External LLM calls are disabled via ARCADE_NO_LLM")
     if MOCK_MODE:
         return {}
 
