@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [0.5.0](https://github.com/arcade-agent/arcade-agent/compare/v0.4.2...v0.5.0) (2026-12-06)
 
 Dependency graphs change for Python projects: a class imported and used only
 in a type annotation now produces a `uses` edge. Parameter and return
@@ -44,12 +44,24 @@ Concern Overload and Dependency Cycle reports that came from those misplaced
 entities go away. Single-language Python graphs now carry a `metadata` key.
 The graph cache schema is bumped; re-baseline Python projects after upgrading.
 
+### Features
+
+* **llm:** add `is_llm_disabled()` and `ARCADE_NO_LLM` privacy guard ([#165](https://github.com/arcade-agent/arcade-agent/issues/165))
+* **docs:** add `CONTRIBUTING.md` ([#154](https://github.com/arcade-agent/arcade-agent/issues/154)) and offline quickstart examples ([#153](https://github.com/arcade-agent/arcade-agent/issues/153))
+
 ### Bug Fixes
 
-* **smells:** require shared concern evidence before scattered-functionality alerts; naming-only candidates no longer affect scores
-* **python:** create dependency edges for type-annotation references
-* **python:** keep imports nested in module-level `if TYPE_CHECKING`, `if`, `try` and `with` blocks
-* **python:** create `calls` edges for same-module references and declare relation coverage
+* **recover:** prevent `_refine_facade_groups` from crossing Rust crate, Go package, and explicit module boundaries ([#102](https://github.com/arcade-agent/arcade-agent/issues/102))
+* **parsers/c:** replace recursive AST walk with iterative stack to prevent `RecursionError` on deeply nested C code ([#101](https://github.com/arcade-agent/arcade-agent/issues/101))
+* **smells:** require shared concern evidence before scattered-functionality alerts; naming-only candidates no longer affect scores ([#92](https://github.com/arcade-agent/arcade-agent/issues/92))
+* **java:** preserve single-segment package declarations ([#93](https://github.com/arcade-agent/arcade-agent/issues/93))
+* **python:** create dependency edges for type-annotation references ([#80](https://github.com/arcade-agent/arcade-agent/issues/80))
+* **python:** keep imports nested in module-level `if TYPE_CHECKING`, `if`, `try` and `with` blocks ([#81](https://github.com/arcade-agent/arcade-agent/issues/81))
+* **python:** create `calls` edges for same-module references and declare relation coverage ([#91](https://github.com/arcade-agent/arcade-agent/issues/91))
+* **typescript:** reject overlapping wildcard matches ([#159](https://github.com/arcade-agent/arcade-agent/issues/159)) and resolve root index imports ([#162](https://github.com/arcade-agent/arcade-agent/issues/162))
+* **cache:** track configs for sources in excluded output trees ([#163](https://github.com/arcade-agent/arcade-agent/issues/163))
+* **visualize:** validate output format before creating directories and handle format casing ([#161](https://github.com/arcade-agent/arcade-agent/issues/161))
+* **ci:** handle missing or empty metrics gracefully in `log_analysis_summary` ([#158](https://github.com/arcade-agent/arcade-agent/issues/158))
 
 ## [0.4.2](https://github.com/arcade-agent/arcade-agent/compare/v0.4.1...v0.4.2) (2026-10-11)
 
