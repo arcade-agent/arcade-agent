@@ -89,6 +89,23 @@ def spec() -> c.ArchitectureSpec:
 @pytest.mark.parametrize(
     ("pattern", "path", "expected"),
     [
+
+        # ** matches zero or multiple subdirectories
+        ("src/**/*.py", "src/main.py", True),
+        ("src/**/*.py", "src/utils/main.py", True),
+        ("src/**/*.py", "src/utils/helpers/main.py", True),
+
+        # * matches files in one directory only
+        ("*.py", "main.py", True),
+        ("*.py", "src/main.py", False),
+
+        # Special regex characters must be treated literally
+        ("src/lib-v1.0+test.py", "src/lib-v1.0+test.py", True),
+        ("src/lib-v1.0+test.py", "src/lib-v1x0+test.py", False),
+
+        # Non-matching prefixes
+        ("src/**/*.py", "other/src/main.py", False),
+
         ("**/api/**", "app/api/x.py", True),
         ("**/api/**", "api/x.py", True),
         ("**/api/**", "app/rapid/x.py", False),
@@ -204,6 +221,45 @@ def test_check_is_deterministic(project: Path) -> None:
     second = guard.check_architecture(str(project), use_cache=False)
     assert first == second
 
+@pytest.mark.parametrize(
+    ("violations", "expected"),
+    [
+        ([], "PASS"),
+        (
+            [
+                c.Violation(
+                    id="warning-1",
+                    rule="max-component-size",
+                    severity=c.WARN,
+                    message="Component is too large",
+                )
+            ],
+            "WARN",
+        ),
+        (
+            [
+                c.Violation(
+                    id="error-1",
+                    rule="forbidden-dependency",
+                    severity=c.ERROR,
+                    message="Dependency is forbidden",
+                ),
+                c.Violation(
+                    id="warning-1",
+                    rule="max-component-size",
+                    severity=c.WARN,
+                    message="Component is too large",
+                ),
+            ],
+            "FAIL",
+        ),
+    ],
+)
+def test_verdict_returns_expected_status(
+    violations: list[c.Violation], expected: str
+) -> None:
+    assert c.verdict(violations) == expected
+
 
 def test_cycle_between_components(spec: c.ArchitectureSpec) -> None:
     found = c.check_conformance(spec, {}, {("service", "store"): 1, ("store", "service"): 1})
@@ -220,11 +276,37 @@ def test_size_budget_is_a_warning(spec: c.ArchitectureSpec) -> None:
 
 
 def test_violation_ids_are_unique_and_stable(spec: c.ArchitectureSpec) -> None:
-    edges = {("api", "store"): 1, ("store", "service"): 1, ("service", "store"): 1}
+    edges = {
+        ("api", "store"): 1,
+        ("store", "service"): 1,
+        ("service", "store"): 1,
+    }
     found = c.check_conformance(spec, {}, edges)
     ids = [v.id for v in found]
+
     assert len(ids) == len(set(ids))
     assert ids == [v.id for v in c.check_conformance(spec, {}, edges)]
+
+
+def test_conformance_violation_order_is_deterministic(
+    spec: c.ArchitectureSpec,
+) -> None:
+    edges_one = {
+        ("api", "store"): 1,
+        ("store", "service"): 1,
+        ("service", "store"): 1,
+    }
+
+    edges_two = {
+        ("service", "store"): 1,
+        ("store", "service"): 1,
+        ("api", "store"): 1,
+    }
+
+    first = c.check_conformance(spec, {}, edges_one)
+    second = c.check_conformance(spec, {}, edges_two)
+
+    assert first == second
 
 
 def test_smell_budget_needs_a_baseline(project: Path) -> None:
