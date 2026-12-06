@@ -88,6 +88,28 @@ def test_relative_resolution_and_in_root_symlink(tmp_path, specifier):
     )
 
 
+@pytest.mark.parametrize("extension", [".ts", ".tsx", ".js", ".jsx"])
+@pytest.mark.parametrize("importing,specifier", [("app.ts", "."), ("src/app.ts", "..")])
+def test_relative_import_of_project_root_resolves_index(tmp_path, extension, importing, specifier):
+    index = f"index{extension}"
+    resolver = _resolver(tmp_path, [importing, index])
+    assert resolver.resolve(specifier, tmp_path / importing) == ResolvedLocal(
+        resolver.module_by_pathkey[index], "relative"
+    )
+
+
+def test_project_root_without_index_does_not_resolve_hidden_source_file(tmp_path):
+    resolver = _resolver(tmp_path, ["app.ts", ".ts", "..ts"])
+    assert isinstance(resolver.resolve(".", tmp_path / "app.ts"), UnresolvedLocal)
+
+
+def test_relative_import_outside_project_root_does_not_resolve_its_index(tmp_path):
+    root = tmp_path / "project"
+    resolver = _resolver(root, ["app.ts", "index.ts"])
+    (tmp_path / "index.ts").write_text("export class Outside {}\n")
+    assert isinstance(resolver.resolve("..", root / "app.ts"), UnresolvedLocal)
+
+
 def test_missing_js_symlink_target_still_resolves_to_typescript_source(tmp_path):
     resolver = _resolver(tmp_path, ["use.ts", "model.ts"])
     (tmp_path / "linked.js").symlink_to(tmp_path / "model.js")
