@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from arcade_agent.ci import log_analysis_summary
 from arcade_agent.parsers.graph import DependencyGraph, Edge, Entity
 from scripts.run_self_analysis import (
     _filter_non_architectural_entities,
@@ -153,9 +154,7 @@ def test_run_self_analysis_keeps_registration_like_helpers_by_default(tmp_path, 
     (package_dir / "__init__.py").write_text("\n")
     (package_dir / "registry.py").write_text("def tool(fn):\n    return fn\n")
     (package_dir / "service.py").write_text(
-        "from sample_app.registry import tool\n\n"
-        "def run():\n"
-        "    return tool\n"
+        "from sample_app.registry import tool\n\ndef run():\n    return tool\n"
     )
 
     output_json = tmp_path / "results.json"
@@ -224,3 +223,26 @@ def test_self_analysis_forwards_exact_custom_exclusions(
         "src/e2e",
     ]
     assert captured["kwargs"]["exclude_tests"] is False
+
+
+def test_log_analysis_summary_handles_missing_metrics(tmp_path, monkeypatch):
+    results = tmp_path / "results.json"
+    results.write_text(
+        json.dumps(
+            {
+                "repo_name": "sample-app",
+                "num_components": 0,
+                "num_entities": 0,
+                "num_edges": 0,
+                "metrics": {},
+            }
+        )
+    )
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["log_analysis_summary.py", str(results)],
+    )
+
+    log_analysis_summary.main()
