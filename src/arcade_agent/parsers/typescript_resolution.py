@@ -73,7 +73,11 @@ class _PathMapping:
         if "*" not in self.pattern:
             return "" if specifier == self.pattern else None
         prefix, suffix = self.pattern.split("*", 1)
-        if not specifier.startswith(prefix) or not specifier.endswith(suffix):
+        if (
+            len(specifier) < len(prefix) + len(suffix)
+            or not specifier.startswith(prefix)
+            or not specifier.endswith(suffix)
+        ):
             return None
         end = len(specifier) - len(suffix) if suffix else len(specifier)
         return specifier[len(prefix):end]
@@ -743,7 +747,11 @@ class TypeScriptModuleResolver:
                     if not isinstance(key, str) or "*" not in key:
                         continue
                     prefix, suffix = key.split("*", 1)
-                    if export_key.startswith(prefix) and export_key.endswith(suffix):
+                    if (
+                        len(export_key) >= len(prefix) + len(suffix)
+                        and export_key.startswith(prefix)
+                        and export_key.endswith(suffix)
+                    ):
                         end = len(export_key) - len(suffix) if suffix else len(export_key)
                         capture = export_key[len(prefix):end]
                         export_value = tuple(
