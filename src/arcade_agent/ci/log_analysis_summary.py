@@ -31,7 +31,7 @@ def _quality_label(rci: float) -> str:
 
 
 def _component_count(component: dict) -> int:
-    return component.get("num_entities") or len(component.get("entities", []))
+    return component.get("num_entities") or len(component.get("entities") or [])
 
 
 def main() -> None:
@@ -46,9 +46,9 @@ def main() -> None:
 
     r = json.loads(path.read_text())
 
-    metrics = r.get("metrics", {})
-    smells = r.get("smells", [])
-    components = r.get("components", [])
+    metrics = r.get("metrics") or {}
+    smells = r.get("smells") or []
+    components = r.get("components") or []
     rci = metrics.get("RCI", 0.0)
     turbo_mq = metrics.get("TurboMQ", 0.0)
 
@@ -83,11 +83,11 @@ def main() -> None:
     # Components
     print(f"│{'🏗️  COMPONENTS':^{width}}│")
     print(f"├{border}┤")
-    for comp in sorted(components, key=lambda c: (-_component_count(c), c["name"])):
+    for comp in sorted(components, key=lambda c: (-_component_count(c), c.get("name", "Unknown"))):
         count = _component_count(comp)
         bar = "█" * min(count // 3, 20)
         line = (
-            f"  {comp['name']:<18} {count:>3} ent  "
+            f"  {comp.get('name', 'Unknown'):<18} {count:>3} ent  "
             f"{comp.get('class_count', 0):>2} cls  {comp.get('method_count', 0):>2} mth  {bar}"
         )
         print(f"│{line:<{width}}│")
@@ -101,12 +101,13 @@ def main() -> None:
             icon = _severity_icon(s.get("severity", ""))
             stype = s.get("smell_type", "Unknown")
             comps = ", ".join(s.get("affected_components", []))
-            line = f"  {icon} [{s.get('severity','?'):^6}] {stype}: {comps}"
+            line = f"  {icon} [{s.get('severity', '?'):^6}] {stype}: {comps}"
             print(f"│{line:<{width}}│")
     else:
         print(f"│{'  ✅ No architectural smells detected':<{width}}│")
 
     print(f"└{border}┘")
+
 
 if __name__ == "__main__":
     main()
