@@ -369,6 +369,24 @@ python examples/basic_analysis.py arcade_core --language java --use-llm
 
 This replaces heuristic smell detection (entity count thresholds, suffix matching) with semantic analysis that identifies *what* concerns each component handles and *why* they are problematic. Set `ARCADE_MOCK=1` to skip LLM calls, or `ARCADE_MODEL=haiku` to use a faster model.
 
+## Data Handling & Privacy
+
+Default analysis is **100% local and offline**: `ingest`, `parse`, `recover`
+with the structural algorithms (`pkg`, `wca`, `acdc`), `detect_smells` (`use_llm`
+defaults to `False`), `compute_metrics`, `visualize`, the `arcade-guard`
+guardrail and `arcade-self-analysis` send your code nowhere — the package
+contains no HTTP client or telemetry code. Only two opt-in paths invoke an
+external LLM: `--use-llm` / `use_llm=True` concern detection and
+`algorithm="arc"` or `"limbo"` recovery. Both call the local `claude` CLI
+(`claude -p --model <model> --output-format text --no-session-persistence`)
+and send **structured summaries** — component summaries (name, responsibility,
+entity names) and entity records in batches of at most 60 — never a full-repo
+upload. To guarantee offline execution in CI, keep the defaults or set
+`ARCADE_NO_LLM=1` (any LLM call raises `LLMUnavailableError` before a
+subprocess is spawned) or `ARCADE_MOCK=1` (LLM paths return empty results
+without calling anything). The full breakdown, payload tables and a CI recipe
+are in [docs/PRIVACY.md](docs/PRIVACY.md).
+
 ## CI/CD Integration
 
 arcade-agent ships a GitHub Action that detects architecture drift on every PR
