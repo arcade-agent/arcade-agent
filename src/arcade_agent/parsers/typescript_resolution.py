@@ -664,14 +664,15 @@ class TypeScriptModuleResolver:
             ".mjs": (".mts", ".d.mts", ".mjs"),
             ".cjs": (".cts", ".d.cts", ".cjs"),
         }
-        if suffix in _SOURCE_EXTENSIONS:
+        if suffix in _SOURCE_EXTENSIONS and key != ".":
             base = key[:-len(suffix)]
             extensions = substitutions.get(suffix, (suffix,))
             candidates = [base + extension for extension in extensions]
         else:
             extensions = (".ts", ".tsx", ".d.ts", ".js", ".jsx")
-            candidates = [key + extension for extension in extensions]
-            candidates.extend(f"{key}/index{extension}" for extension in extensions)
+            candidates = [key + extension for extension in extensions] if key != "." else []
+            directory = f"{key}/" if key != "." else ""
+            candidates.extend(f"{directory}index{extension}" for extension in extensions)
         for candidate in candidates:
             module = self.module_by_pathkey.get(candidate)
             if module is not None:
