@@ -45,6 +45,7 @@
         "arcade_agent.algorithms.llm.LLMUnavailableError",
         "arcade_agent.algorithms.llm.ask_claude",
         "arcade_agent.algorithms.llm.ask_claude_json",
+        "arcade_agent.algorithms.llm.is_llm_disabled",
         "arcade_agent.algorithms.matching.compute_a2a_similarity",
         "arcade_agent.algorithms.matching.compute_matched_similarity",
         "arcade_agent.algorithms.matching.match_components",
@@ -253,19 +254,19 @@
     }
   ],
   "metrics": {
-    "RCI": 0.5489,
-    "TurboMQ": 5.0885,
-    "BasicMQ": 0.4626,
+    "RCI": 0.5527,
+    "TurboMQ": 5.0973,
+    "BasicMQ": 0.4634,
     "IntraConnectivity": 0.1093,
-    "InterConnectivity": 0.0299,
+    "InterConnectivity": 0.0298,
     "TwoWayPairRatio": 0.0,
     "DependencyHealth": 0.9836,
-    "ComponentBalance": 0.4404,
+    "ComponentBalance": 0.4385,
     "HubBalance": 0.3,
     "BoundaryClarity": 0.9182,
     "DependencyDistribution": 0.6409,
     "SmellDiscipline": 0.9182,
-    "PrincipleAlignmentScore": 0.8244,
-    "BalancedArchitectureScore": 0.6727
+    "PrincipleAlignmentScore": 0.8242,
+    "BalancedArchitectureScore": 0.6735
   }
 }
