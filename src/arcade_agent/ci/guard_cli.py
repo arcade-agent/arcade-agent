@@ -17,6 +17,7 @@ import json
 import sys
 from typing import Any
 
+from arcade_agent import __version__
 from arcade_agent.tools import guard
 
 _ICON = {"PASS": "PASS", "WARN": "WARN", "FAIL": "FAIL"}
@@ -79,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="arcade-guard", description="Architecture guardrail for coding agents"
     )
+    parser.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     def add(name: str, help_text: str) -> argparse.ArgumentParser:

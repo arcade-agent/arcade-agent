@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+import arcade_agent
 from arcade_agent.algorithms import conformance as c
 from arcade_agent.ci.guard_cli import main as guard_main
 from arcade_agent.tools import guard
@@ -375,3 +376,21 @@ def test_mcp_returns_spec_errors_as_data(tmp_path: Path) -> None:
     )
     blocks = content[0] if isinstance(content, tuple) else content
     assert "No architecture spec" in json.loads(blocks[0].text)["error"]
+
+
+@pytest.mark.parametrize("flag", ["-V", "--version"])
+def test_cli_version_exits_without_running_guard(flag, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    for name in (
+        "init_spec", "propose_placement", "preview_impact", "check_architecture", "remediate"
+    ):
+        monkeypatch.setattr(guard, name, lambda *a, **kw: pytest.fail("Guard must not run"))
+
+    with pytest.raises(SystemExit) as exc:
+        guard_main([flag])
+
+    assert exc.value.code == 0
+    captured = capsys.readouterr()
+    assert captured.out == f"arcade-guard {arcade_agent.__version__}\n"
+    assert captured.err == ""
+    assert list(tmp_path.iterdir()) == []

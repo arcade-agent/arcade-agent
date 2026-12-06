@@ -6,6 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
+import arcade_agent
+from arcade_agent.ci import run_self_analysis
 from arcade_agent.parsers.graph import DependencyGraph, Edge, Entity
 from scripts.run_self_analysis import (
     _filter_non_architectural_entities,
@@ -224,3 +226,21 @@ def test_self_analysis_forwards_exact_custom_exclusions(
         "src/e2e",
     ]
     assert captured["kwargs"]["exclude_tests"] is False
+
+
+@pytest.mark.parametrize("flag", ["-V", "--version"])
+def test_self_analysis_version_exits_without_analysis(flag, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["unexpected-script-name", flag])
+    monkeypatch.setattr(
+        run_self_analysis, "ingest", lambda *a, **kw: pytest.fail("Analysis must not run")
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        run_self_analysis_main()
+
+    assert exc.value.code == 0
+    captured = capsys.readouterr()
+    assert captured.out == f"arcade-self-analysis {arcade_agent.__version__}\n"
+    assert captured.err == ""
+    assert list(tmp_path.iterdir()) == []

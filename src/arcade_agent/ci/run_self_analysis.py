@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from arcade_agent import __version__
 from arcade_agent.algorithms.coupling import compute_balanced_scores, graph_quality_context
 from arcade_agent.algorithms.smells import SmellInstance
 from arcade_agent.ci.graph_filter import _filter_non_architectural_entities
@@ -38,7 +39,11 @@ def _smell_to_dict(smell: SmellInstance) -> dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run architecture self-analysis on a source tree")
+    parser = argparse.ArgumentParser(
+        prog="arcade-self-analysis",
+        description="Run architecture self-analysis on a source tree",
+    )
+    parser.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
         "--source",
         default=".",
