@@ -530,3 +530,8 @@ arcade-agent is a Python successor to the original [ARCADE Core](https://github.
 | Swing GUI | Full desktop visualization | HTML reports + CLI | HTML/Mermaid is more modern |
 | Classycle bytecode analysis | Java bytecode dependency extraction | tree-sitter source parsing | tree-sitter is arguably better (no compilation needed) |
 | Make dependency / Understand CSV | C-specific input formats | Missing | Niche; tree-sitter C parser covers the core need |
+
+## Contributing
+
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup, testing, and the PR checklist.
+
