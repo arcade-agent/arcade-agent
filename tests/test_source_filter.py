@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 
 from arcade_agent.source.filtering import (
+    _EXCLUDED_DIRECTORY_NAMES,
+    _is_jvm_test_source_set,
     is_excluded_source_path,
     normalize_exclude_dirs,
 )
@@ -115,3 +117,53 @@ def test_custom_exclusions_are_portable_deduplicated_and_ordered():
 def test_custom_exclusions_reject_unsafe_or_root_paths(exclude_dir: str):
     with pytest.raises(ValueError, match="exclude_dirs"):
         normalize_exclude_dirs([exclude_dir])
+
+
+@pytest.mark.parametrize(
+    ("parts", "expected"),
+    [
+        (("src", "test", "java", "ExampleTest.java"), True),
+        (("src", "integrationTest", "kotlin", "ExampleIT.kt"), True),
+        (("src", "androidTest", "java", "DeviceTest.java"), True),
+        (("src", "testFixtures", "java", "Fixture.java"), True),
+        (("src", "main", "java", "com", "example", "contest", "Contest.java"), False),
+        (("src", "main", "java", "com", "example", "App.java"), False),
+    ],
+)
+def test_is_jvm_test_source_set_cases(parts: tuple[str, ...], expected: bool):
+    assert _is_jvm_test_source_set(parts) is expected
+
+
+def test_normalize_exclude_dirs_deduplicates_strips_trailing_slashes_and_keeps_relative():
+    assert normalize_exclude_dirs(
+        [
+            "vendor/",
+            "vendor",
+            "docs/examples/",
+            "./docs/examples",
+            "packages\\legacy\\",
+        ]
+    ) == (
+        ("docs", "examples"),
+        ("packages", "legacy"),
+        ("vendor",),
+    )
+
+
+@pytest.mark.parametrize("dir_name", ["vendor", "target", "node_modules", ".venv"])
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "",
+        "services/billing",
+        "packages/core/sub",
+    ],
+)
+def test_excluded_directory_names_skipped_at_any_depth(
+    tmp_path: Path,
+    dir_name: str,
+    prefix: str,
+):
+    assert dir_name in _EXCLUDED_DIRECTORY_NAMES
+    rel = Path(prefix) / dir_name / "module" / "file.py" if prefix else Path(dir_name) / "file.py"
+    assert is_excluded_source_path(tmp_path / rel, tmp_path)
