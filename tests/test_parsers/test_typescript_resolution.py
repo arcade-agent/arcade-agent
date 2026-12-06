@@ -160,6 +160,23 @@ def test_exact_paths_rule_does_not_fall_through_to_wildcard(tmp_path):
     assert isinstance(missing.resolve("@model", tmp_path / "use.ts"), UnresolvedLocal)
 
 
+@pytest.mark.parametrize("specifier, module", [
+    ("@x", None),
+    ("@xx", "src.model"),
+    ("@xvaluex", "src.modelvalue"),
+])
+def test_paths_wildcard_requires_non_overlapping_prefix_and_suffix(tmp_path, specifier, module):
+    resolver = _resolver(tmp_path, ["use.ts", "src/model.ts", "src/modelvalue.ts"])
+    (tmp_path / "tsconfig.json").write_text(json.dumps({
+        "compilerOptions": {"paths": {"@x*x": ["src/model*.ts"]}},
+    }))
+    result = resolver.resolve(specifier, tmp_path / "use.ts")
+    if module is None:
+        assert isinstance(result, ExternalImport)
+    else:
+        assert result == ResolvedLocal(module, "tsconfig_paths")
+
+
 def test_undeclared_fixture_package_cannot_capture_an_external_import(tmp_path):
     resolver = _resolver(tmp_path, ["use.ts", "fixtures/react/index.ts"])
     (tmp_path / "fixtures/react/package.json").write_text('{"name":"react"}')
@@ -200,6 +217,28 @@ def test_workspace_conditional_exports_and_private_subpaths(tmp_path):
         "packages.a.source", "workspace"
     )
     assert isinstance(resolver.resolve("a/private", tmp_path / "use.ts"), UnresolvedLocal)
+
+
+@pytest.mark.parametrize("specifier, module", [
+    ("a/x", None),
+    ("a/xx", "packages.a.model"),
+    ("a/xvaluex", "packages.a.modelvalue"),
+])
+def test_workspace_exports_require_non_overlapping_prefix_and_suffix(tmp_path, specifier, module):
+    resolver = _resolver(tmp_path, ["use.ts", "packages/a/model.ts", "packages/a/modelvalue.ts"])
+    (tmp_path / "package.json").write_text('{"workspaces":["packages/*"]}')
+    (tmp_path / "packages/a/package.json").write_text(json.dumps({
+        "name": "a",
+        "exports": {"./x*x": "./model*.ts"},
+    }))
+    resolver = TypeScriptModuleResolver(
+        tmp_path, resolver.module_by_pathkey, list(resolver.source_files)
+    )
+    result = resolver.resolve(specifier, tmp_path / "use.ts")
+    if module is None:
+        assert isinstance(result, UnresolvedLocal)
+    else:
+        assert result == ResolvedLocal(module, "workspace")
 
 
 def test_jsonc_stripping_preserves_comment_markers_and_escaped_quotes_in_strings():
