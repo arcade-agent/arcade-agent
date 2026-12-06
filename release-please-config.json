@@ -11,7 +11,6 @@
       "extra-files": [
         {"type": "generic", "path": "README.md"},
         {"type": "generic", "path": "actions/analyze/action.yml"},
-        {"type": "generic", "path": ".github/workflows/architecture-analysis-reusable.yml"},
         {"type": "generic", "path": "examples/workflows/arcade-agent-analysis.yml"}
       ]
     }
