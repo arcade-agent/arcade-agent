@@ -1,6 +1,11 @@
 """Tests for the Python parser."""
 
+from pathlib import Path
+
 from arcade_agent.parsers.python import PythonParser
+from arcade_agent.tools.ingest import ingest
+from arcade_agent.tools.parse import parse
+from arcade_agent.tools.recover import recover
 
 
 def test_python_parser_entities(python_files, fixtures_dir):
@@ -632,3 +637,43 @@ def test_annotation_only_same_module_reference_is_not_a_call(tmp_path):
     edges = PythonParser().parse(paths, tmp_path).to_edge_tuples()
 
     assert not [e for e in edges if e[2] == "calls"]
+
+
+
+def test_python_monorepo_dependency_graph_and_package_recovery(fixtures_dir: Path) -> None:
+    root = fixtures_dir / "python_monorepo"
+    repo = ingest(str(root), languages=["python"])
+    graph = parse(
+        str(repo.path),
+        languages=repo.languages,
+        files=[str(file) for file in repo.source_files],
+        use_cache=False,
+    )
+
+    make_exhibit = "gallery.service.catalog.make_exhibit"
+    normalize = "gallery.service.catalog._normalize"
+    exhibit = "gallery.domain.models.Exhibit"
+    curator = "gallery.domain.models.Curator"
+    preview = "gallery.api.routes.preview"
+    headline = "gallery.api.routes._headline"
+    render = "gallery.api.routes.render"
+    edges = set(graph.to_edge_tuples())
+
+    # Relative runtime imports resolve across package boundaries.
+    assert (render, make_exhibit, "import") in edges
+    assert (make_exhibit, exhibit, "import") in edges
+    # Both a guarded type import and a regular import used only in an annotation
+    # are type dependencies, not runtime dependencies.
+    assert (make_exhibit, curator, "uses") in edges
+    assert (make_exhibit, curator, "import") not in edges
+    assert (preview, exhibit, "uses") in edges
+    assert (preview, exhibit, "import") not in edges
+    assert (make_exhibit, normalize, "calls") in edges
+    assert (preview, headline, "calls") in edges
+
+    architecture = recover(graph, algorithm="pkg")
+    assert {component.name: set(component.entities) for component in architecture.components} == {
+        "Api": {render, preview, headline},
+        "Domain": {exhibit, curator},
+        "Service": {make_exhibit, normalize},
+    }
