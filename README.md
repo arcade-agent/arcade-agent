@@ -512,7 +512,7 @@ arcade-agent ports and extends the capabilities of the original [ARCADE](https:/
 | Feature | Status | Details |
 |---------|--------|---------|
 | 5 recovery algorithms (PKG, WCA, ACDC, ARC, LIMBO) | Done | Package-based, weighted clustering, pattern-based, LLM concern-based, information-theoretic |
-| 4 smell types (BDC, BCO, SPF, BUO) | Done | Heuristic + LLM-powered detection |
+| 5 smell types (BDC, BCO, SPF, BUO, Unused Component) | Done | Heuristic + LLM-powered detection |
 | 6 quality metrics | Done | RCI, TurboMQ, BasicMQ, IntraConnectivity, InterConnectivity, TwoWayPairRatio |
 | Balanced architecture score | Done | Derived reporting score combining core metrics, principle signals, and smell burden |
 | Component-match comparison | Done | Hungarian algorithm on Jaccard similarity (the published a2a, based on transform operations, is not implemented) |
