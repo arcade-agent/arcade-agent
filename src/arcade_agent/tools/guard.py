@@ -241,8 +241,9 @@ def check_architecture(
             the ``max_new_smells`` budget.
 
     Returns:
-        Verdict, error/warning counts, violations, component edges, and the
-        number of entities no component glob matched.
+        Verdict, error/warning counts, violations, component edges, the
+        number of entities no component glob matched, and ``spec_coverage``
+        (the fraction of entities the spec maps to a component).
     """
     spec = c.load_spec(find_spec(source_path, spec_path))
     graph, mapping, edges, violations, not_evaluated = _evaluate(
@@ -263,6 +264,7 @@ def check_architecture(
         "component_sizes": {k: sizes[k] for k in sorted(sizes)},
         "num_entities": graph.num_entities,
         "unmapped_entities": sizes.get(c.UNMAPPED, 0),
+        "spec_coverage": c.spec_coverage(mapping),
         "budgets_not_evaluated": not_evaluated,
     }
 
