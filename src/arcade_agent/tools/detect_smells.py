@@ -6,6 +6,7 @@ from arcade_agent.algorithms.concern import (
     detect_concerns_llm,
     detect_link_overload,
     detect_scattered_functionality,
+    detect_unused_components,
 )
 from arcade_agent.algorithms.cycles import detect_dependency_cycles
 from arcade_agent.algorithms.smells import SmellInstance, SmellType
@@ -16,7 +17,7 @@ from arcade_agent.tools.registry import tool
 @tool(
     name="detect_smells",
     description="Detect architectural anti-patterns: dependency cycles, concern overload, "
-    "scattered functionality, and link overload.",
+    "scattered functionality, link overload, and unused components.",
 )
 def detect_smells(
     architecture: Architecture,
@@ -25,11 +26,13 @@ def detect_smells(
 ) -> list[SmellInstance]:
     """Detect architectural smells in the recovered architecture.
 
-    Detects four smell types:
+    Detects five smell types:
     1. Dependency Cycle (BDC): SCC-based cycle detection (always algorithmic)
     2. Concern Overload (BCO): Component covers too many concerns
     3. Scattered Parasitic Functionality (SPF): Concern scattered across components
     4. Link/Upstream Overload (BUO): Heavily depended-on components (always algorithmic)
+    5. Unused Component: Components with no incoming or outgoing component-level
+       dependencies (always algorithmic)
 
     When ``use_llm=True``, smell types 2 and 3 are detected by sending the
     architecture to Claude CLI for semantic analysis instead of using
@@ -197,6 +200,32 @@ def detect_smells(
             suggestion=(
                 f"Consider splitting {item['component']} into smaller interfaces "
                 f"so dependents only couple to what they actually use (ISP)."
+            ),
+        ))
+
+    # 5. Unused Component (always algorithmic)
+    for comp_name in detect_unused_components(architecture, dep_graph):
+        smells.append(SmellInstance(
+            smell_type=SmellType.UNUSED_COMPONENT,
+            severity="low",
+            # A cleanup hint, not a structural defect: an isolated component can
+            # also be an intentional entry point (scripts, examples, plugins), so
+            # it is reported without lowering quality scores.
+            scoring_eligible=False,
+            affected_components=[comp_name],
+            description=(
+                f"{comp_name} has no dependencies to or from any other component."
+            ),
+            explanation=(
+                "A component that nothing depends on and that depends on nothing "
+                "is disconnected from the rest of the architecture. It is often an "
+                "abandoned module, a leftover from a migration, or a misconfigured "
+                "build root, and it still costs reading, building, and maintenance."
+            ),
+            suggestion=(
+                f"Check whether {comp_name} is still used (for example as a CLI, "
+                "script, or plugin entry point). If it is dead code, remove it; "
+                "otherwise exclude it from analysis or document why it stands alone."
             ),
         ))
 
