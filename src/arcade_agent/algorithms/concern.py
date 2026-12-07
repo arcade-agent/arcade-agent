@@ -229,6 +229,42 @@ def detect_link_overload(
     return results
 
 
+def detect_unused_components(
+    architecture: Architecture,
+    dep_graph: DependencyGraph,
+) -> list[str]:
+    """Detect components with no incoming and no outgoing component-level edges.
+
+    Such a component is isolated from the rest of the architecture: nothing
+    depends on it and it depends on nothing, which often points at an
+    abandoned module, a stale migration, or a misconfigured build root.
+    Dependencies between entities of the same component do not count.
+
+    Architectures with fewer than two components are skipped, because a lone
+    component has nothing to connect to.
+
+    Args:
+        architecture: The recovered architecture.
+        dep_graph: The dependency graph.
+
+    Returns:
+        Names of isolated components, in architecture order.
+    """
+    if len(architecture.components) < 2:
+        return []
+
+    connected: set[str] = set()
+    for src, tgt in architecture.component_dependencies(dep_graph):
+        connected.add(src)
+        connected.add(tgt)
+
+    return [
+        comp.name
+        for comp in architecture.components
+        if comp.name not in connected
+    ]
+
+
 # ---------------------------------------------------------------------------
 # LLM-based concern detection
 # ---------------------------------------------------------------------------
