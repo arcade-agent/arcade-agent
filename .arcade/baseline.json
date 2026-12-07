@@ -19,6 +19,7 @@
         "arcade_agent.algorithms.concern.detect_concerns_llm",
         "arcade_agent.algorithms.concern.detect_link_overload",
         "arcade_agent.algorithms.concern.detect_scattered_functionality",
+        "arcade_agent.algorithms.concern.detect_unused_components",
         "arcade_agent.algorithms.concern.extract_concerns_llm",
         "arcade_agent.algorithms.conformance.ArchitectureSpec",
         "arcade_agent.algorithms.conformance.ComponentSpec",
@@ -30,6 +31,7 @@
         "arcade_agent.algorithms.conformance.load_spec",
         "arcade_agent.algorithms.conformance.map_entities",
         "arcade_agent.algorithms.conformance.propose_placement",
+        "arcade_agent.algorithms.conformance.spec_coverage",
         "arcade_agent.algorithms.conformance.verdict",
         "arcade_agent.algorithms.coupling.compute_all_metrics",
         "arcade_agent.algorithms.coupling.compute_balanced_scores",
@@ -254,19 +256,19 @@
     }
   ],
   "metrics": {
-    "RCI": 0.5527,
-    "TurboMQ": 5.0973,
-    "BasicMQ": 0.4634,
-    "IntraConnectivity": 0.1093,
+    "RCI": 0.5521,
+    "TurboMQ": 5.0922,
+    "BasicMQ": 0.4629,
+    "IntraConnectivity": 0.1092,
     "InterConnectivity": 0.0298,
     "TwoWayPairRatio": 0.0,
     "DependencyHealth": 0.9836,
-    "ComponentBalance": 0.4385,
+    "ComponentBalance": 0.4347,
     "HubBalance": 0.3,
     "BoundaryClarity": 0.9182,
     "DependencyDistribution": 0.6409,
     "SmellDiscipline": 0.9182,
-    "PrincipleAlignmentScore": 0.8242,
-    "BalancedArchitectureScore": 0.6735
+    "PrincipleAlignmentScore": 0.8238,
+    "BalancedArchitectureScore": 0.6731
   }
 }
