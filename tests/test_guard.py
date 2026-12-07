@@ -318,6 +318,72 @@ def test_smell_budget_needs_a_baseline(project: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("mapping", "expected"),
+    [
+        ({}, 1.0),
+        ({"a": "api", "b": "service"}, 1.0),
+        ({"a": "api", "b": c.UNMAPPED, "c": c.UNMAPPED, "d": "store"}, 0.5),
+        ({"a": c.UNMAPPED}, 0.0),
+    ],
+)
+def test_spec_coverage(mapping: dict[str, str], expected: float) -> None:
+    assert c.spec_coverage(mapping) == expected
+
+
+def test_min_coverage_budget_passes_at_or_above_floor() -> None:
+    spec = c.ArchitectureSpec.from_dict(dict(LAYERED_SPEC, budgets={"min_coverage": 0.75}))
+    mapping = {"a": "api", "b": "service", "c": "store", "d": c.UNMAPPED}
+    assert c.check_conformance(spec, mapping, {}) == []
+
+
+def test_min_coverage_budget_fails_below_floor() -> None:
+    spec = c.ArchitectureSpec.from_dict(dict(LAYERED_SPEC, budgets={"min_coverage": 0.9}))
+    mapping = {"a": "api", "b": "service", "c": c.UNMAPPED, "d": c.UNMAPPED}
+
+    found = c.check_conformance(spec, mapping, {})
+
+    assert [v.rule for v in found] == ["budget.min_coverage"]
+    violation = found[0]
+    assert violation.severity == c.ERROR
+    assert violation.id == "budget.min_coverage:0"
+    assert "50.0%" in violation.message
+    assert "2 of 4 entities" in violation.message
+    assert violation.fix
+    assert c.verdict(found) == "FAIL"
+
+
+def test_min_coverage_omitted_keeps_unmapped_entities_silent() -> None:
+    spec = c.ArchitectureSpec.from_dict(dict(LAYERED_SPEC, budgets={}))
+    mapping = {"a": c.UNMAPPED, "b": c.UNMAPPED}
+    assert c.check_conformance(spec, mapping, {}) == []
+
+
+@pytest.mark.parametrize("bad", [-0.1, 1.5, "0.9", True, None])
+def test_spec_rejects_invalid_min_coverage(bad: object) -> None:
+    with pytest.raises(ValueError, match="min_coverage"):
+        c.ArchitectureSpec.from_dict(dict(LAYERED_SPEC, budgets={"min_coverage": bad}))
+
+
+def test_check_architecture_reports_spec_coverage(project: Path) -> None:
+    (project / "app" / "scripts").mkdir()
+    (project / "app" / "scripts" / "__init__.py").write_text("")
+    (project / "app" / "scripts" / "migrate.py").write_text("class Migrate:\n    pass\n")
+
+    result = guard.check_architecture(str(project), use_cache=False)
+    assert 0 < result["spec_coverage"] < 1
+    assert result["spec_coverage"] == pytest.approx(
+        1 - result["unmapped_entities"] / result["num_entities"]
+    )
+    assert "budget.min_coverage" not in [v["rule"] for v in result["violations"]]
+
+    data = dict(LAYERED_SPEC, budgets={"min_coverage": 1.0})
+    (project / guard.SPEC_FILENAME).write_text(json.dumps(data))
+    gated = guard.check_architecture(str(project), use_cache=False)
+    assert gated["verdict"] == "FAIL"
+    assert "budget.min_coverage" in [v["rule"] for v in gated["violations"]]
+
+
 def test_missing_spec_raises(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         guard.check_architecture(str(tmp_path))
