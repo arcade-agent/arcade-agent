@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from arcade_agent import __version__
 from arcade_agent.ci import log_analysis_summary
 from arcade_agent.parsers.graph import DependencyGraph, Edge, Entity
 from scripts.run_self_analysis import (
@@ -120,6 +121,9 @@ def test_run_self_analysis_writes_balanced_scores(tmp_path, monkeypatch):
 
     payload = json.loads(output_json.read_text())
 
+    assert payload["analyzer_version"] == __version__
+    assert payload["analyzer_version"]
+    assert payload["schema_version"] == "1.0"
     assert output_html.exists()
     assert set(payload["derived_metrics"]) == {
         "DependencyHealth",
