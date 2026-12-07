@@ -9,7 +9,7 @@ The intended architecture is an author-written ``architecture.spec.json``::
       "allow":  [{"from": "presentation", "to": "application"}],
       "forbid": [{"from": "presentation", "to": "infrastructure", "why": "..."}],
       "budgets": {"no_cycles": true, "max_fan_in": 8, "max_component_entities": 200,
-                  "min_turbomq": 0.4, "max_new_smells": 0}
+                  "min_turbomq": 0.4, "max_new_smells": 0, "min_coverage": 0.9}
     }
 
 Conformance is deterministic by construction: entities are assigned to
@@ -84,13 +84,16 @@ class ArchitectureSpec:
                     keywords=list(raw.get("keywords", [])),
                 )
             )
+        budgets = dict(data.get("budgets", {}))
+        if "min_coverage" in budgets:
+            _check_min_coverage(budgets["min_coverage"])
         return cls(
             intent=data.get("intent", ""),
             components=components,
             layers=list(data.get("layers", [])),
             allow=[_rule_from_dict(r) for r in data.get("allow", [])],
             forbid=[_rule_from_dict(r) for r in data.get("forbid", [])],
-            budgets=dict(data.get("budgets", {})),
+            budgets=budgets,
         )
 
     def layer_of(self, component: str) -> str | None:
@@ -137,6 +140,14 @@ def _rule_from_dict(raw: dict[str, Any]) -> DependencyRule:
     if not isinstance(raw, dict) or "from" not in raw or "to" not in raw:
         raise ValueError(f"Spec rule needs 'from' and 'to': {raw!r}")
     return DependencyRule(from_=raw["from"], to=raw["to"], why=raw.get("why", ""))
+
+
+def _check_min_coverage(value: object) -> None:
+    """Reject a ``min_coverage`` budget that is not a number in ``[0, 1]``."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+        raise ValueError(
+            f"Spec budget 'min_coverage' must be a number between 0 and 1, got {value!r}"
+        )
 
 
 def load_spec(path: str | Path) -> ArchitectureSpec:
@@ -212,6 +223,23 @@ def map_entities(dep_graph: DependencyGraph, spec: ArchitectureSpec) -> dict[str
         path = entity.file_path.replace("\\", "/")
         mapping[fqn] = next((name for name, rx in matchers if rx.match(path)), UNMAPPED)
     return mapping
+
+
+def spec_coverage(entity_components: dict[str, str]) -> float:
+    """Return the fraction of entities that some spec component claims.
+
+    Args:
+        entity_components: Output of :func:`map_entities`.
+
+    Returns:
+        ``mapped_entities / total_entities``, or ``1.0`` when there are no
+        entities (an empty codebase has nothing left unmapped).
+    """
+    total = len(entity_components)
+    if total == 0:
+        return 1.0
+    mapped = sum(1 for comp in entity_components.values() if comp != UNMAPPED)
+    return mapped / total
 
 
 def component_edges(
@@ -414,6 +442,25 @@ def check_conformance(
                 fix="Resolve the newly introduced smells before committing.",
             )
         )
+
+    if "min_coverage" in budgets:
+        floor = budgets["min_coverage"]
+        _check_min_coverage(floor)
+        coverage = spec_coverage(entity_components)
+        if coverage < floor:
+            unmapped = sum(1 for comp in entity_components.values() if comp == UNMAPPED)
+            found.append(
+                Violation(
+                    id="",
+                    rule="budget.min_coverage",
+                    severity=ERROR,
+                    message=f"Spec coverage {coverage:.1%} is below the floor {floor:.1%}: "
+                    f"{unmapped} of {len(entity_components)} entities match no "
+                    "component glob, so no dependency rule applies to them",
+                    fix="Add a component whose 'match' glob covers the unmapped files, "
+                    "or move them under an existing component.",
+                )
+            )
 
     for i, violation in enumerate(found):
         violation.id = f"{violation.rule}:{i}"
