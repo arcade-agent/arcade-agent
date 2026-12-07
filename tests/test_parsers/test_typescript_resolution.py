@@ -346,6 +346,23 @@ def test_unsupported_config_interpolation_and_package_imports_report_limits(tmp_
     assert any("#imports" in error for error in resolver.configuration_errors)
 
 
+def test_package_imports_resolve_local_sources_without_config_errors(tmp_path):
+    resolver = _resolver(tmp_path, ["use.ts", "src/utils.ts", "src/feature/a.ts"])
+    (tmp_path / "package.json").write_text(json.dumps({"imports": {
+        "#utils": {"types": "./src/utils.ts", "default": "./src/utils.js"},
+        "#feature/*": "./src/feature/*.ts",
+        "#dep": "left-pad",
+    }}))
+    assert resolver.resolve("#utils", tmp_path / "use.ts") == ResolvedLocal(
+        "src.utils", "package_imports"
+    )
+    assert resolver.resolve("#feature/a", tmp_path / "use.ts") == ResolvedLocal(
+        "src.feature.a", "package_imports"
+    )
+    assert isinstance(resolver.resolve("#dep", tmp_path / "use.ts"), ExternalImport)
+    assert resolver.configuration_errors == ()
+
+
 def test_config_selection_is_per_file_even_when_siblings_share_a_directory(tmp_path):
     resolver = _resolver(tmp_path, ["use-a.ts", "use-b.ts", "a.ts", "b.ts"])
     (tmp_path / "tsconfig.json").write_text(json.dumps({
