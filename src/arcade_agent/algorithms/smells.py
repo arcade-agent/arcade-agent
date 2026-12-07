@@ -11,6 +11,7 @@ class SmellType(str, Enum):
     CONCERN_OVERLOAD = "Concern Overload"
     SCATTERED_FUNCTIONALITY = "Scattered Parasitic Functionality"
     LINK_OVERLOAD = "Link/Upstream Overload"
+    UNUSED_COMPONENT = "Unused Component"
 
 
 @dataclass
