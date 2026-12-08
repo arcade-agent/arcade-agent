@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.6.0](https://github.com/arcade-agent/arcade-agent/compare/v0.5.0...v0.6.0) (2026-12-08)
+
+
+### Features
+
+* add version metadata to self-analysis output ([#172](https://github.com/arcade-agent/arcade-agent/issues/172)) ([b2e4f62](https://github.com/arcade-agent/arcade-agent/commit/b2e4f62df6fa274eff48ef59e340bd20cb70180b))
+* **distribution:** add Marketplace root action, MCP Registry publisher, CITATION.cff, and ECSA 2017 lab ([#173](https://github.com/arcade-agent/arcade-agent/issues/173)) ([a137d3f](https://github.com/arcade-agent/arcade-agent/commit/a137d3f2f7da026350088450622010f009339bbb))
+* **guard:** add spec coverage ratio and min_coverage budget ([#170](https://github.com/arcade-agent/arcade-agent/issues/170)) ([431a9a9](https://github.com/arcade-agent/arcade-agent/commit/431a9a99475b0b7ad4a285e1e62ff25085714996))
+* **smells:** detect Unused Component (isolated components with no edges) ([#169](https://github.com/arcade-agent/arcade-agent/issues/169)) ([a613163](https://github.com/arcade-agent/arcade-agent/commit/a6131634f012887f6ace68d085a9ee753909a7fa))
+
+
+### Bug Fixes
+
+* **parsers/ts:** resolve package.json #imports to local sources ([#171](https://github.com/arcade-agent/arcade-agent/issues/171)) ([af40ae8](https://github.com/arcade-agent/arcade-agent/commit/af40ae8397c14f4457b58808346e0708aee25d01))
+* **release:** remove workflow file from release-please extra-files ([#176](https://github.com/arcade-agent/arcade-agent/issues/176)) ([6c2d1a2](https://github.com/arcade-agent/arcade-agent/commit/6c2d1a259aede27648eb2f1a0e726d2d8317e104))
+* **release:** track architecture-analysis-reusable.yml in release-please extra-files ([#175](https://github.com/arcade-agent/arcade-agent/issues/175)) ([12ec6bb](https://github.com/arcade-agent/arcade-agent/commit/12ec6bb52ecbcb35a58cf1c6efbe7ddbd56ae8f6))
+
+
+### Documentation
+
+* **observatory:** add OSS Architecture Observatory (20 repos) and PostgreSQL ecosystem teardown ([#174](https://github.com/arcade-agent/arcade-agent/issues/174)) ([08b99a4](https://github.com/arcade-agent/arcade-agent/commit/08b99a4d5d5703b5ba572b2d100e96abb4c6d3af))
+* **privacy:** document local-only analysis vs opt-in LLM egress ([#168](https://github.com/arcade-agent/arcade-agent/issues/168)) ([7a35fb7](https://github.com/arcade-agent/arcade-agent/commit/7a35fb76b2b75c2a6417f55b58de650dea0bef7a)), closes [#137](https://github.com/arcade-agent/arcade-agent/issues/137)
+
 ## [0.5.0](https://github.com/arcade-agent/arcade-agent/compare/v0.4.2...v0.5.0) (2026-12-06)
 
 Dependency graphs change for Python projects: a class imported and used only
