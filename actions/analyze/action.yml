@@ -1,5 +1,9 @@
 name: Arcade Architecture Analysis
 description: Run arcade-agent architecture analysis, upload reports, and update PR comments.
+author: arcade-agent
+branding:
+  icon: layers
+  color: blue
 
 inputs:
   arcade-agent-version:

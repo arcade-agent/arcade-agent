@@ -1,0 +1,77 @@
+name: Publish to Official MCP Registry
+
+on:
+  workflow_run:
+    workflows: [Publish to PyPI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: publish-mcp-registry
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Check whether server.json version is live on PyPI and already published
+        id: check
+        shell: bash
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('server.json'))['version'])")
+          NAME=$(python3 -c "import json; print(json.load(open('server.json'))['name'])")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+
+          if ! curl -fsS "https://pypi.org/pypi/arcade-agent/${VERSION}/json" > /dev/null; then
+            echo "arcade-agent==${VERSION} is not yet live on PyPI; skipping MCP Registry publish."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          ENCODED_NAME=$(python3 -c "import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "${NAME}")
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://registry.modelcontextprotocol.io/v0.1/servers/${ENCODED_NAME}/versions/${VERSION}")
+          if [ "${STATUS}" = "200" ]; then
+            echo "${NAME}@${VERSION} is already published on the Official MCP Registry."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install mcp-publisher
+        if: steps.check.outputs.should_publish == 'true'
+        shell: bash
+        run: |
+          OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_${OS}_${ARCH}.tar.gz" \
+            | tar xz mcp-publisher
+
+      - name: Validate server.json
+        if: steps.check.outputs.should_publish == 'true'
+        run: ./mcp-publisher validate server.json
+
+      - name: Authenticate via GitHub OIDC
+        if: steps.check.outputs.should_publish == 'true'
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish to Official MCP Registry
+        if: steps.check.outputs.should_publish == 'true'
+        run: ./mcp-publisher publish

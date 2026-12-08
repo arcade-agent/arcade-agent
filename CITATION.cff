@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use arcade-agent in academic research, coursework, or architecture evaluations, please cite it using the metadata below."
+title: "arcade-agent: Local-First Software Architecture Recovery, Smell Detection, and Guardrail Toolkit"
+type: software
+version: "0.5.0" # x-release-please-version
+license: MIT
+repository-code: "https://github.com/arcade-agent/arcade-agent"
+url: "https://arcade-agent.github.io/arcade-agent/"
+abstract: >-
+  arcade-agent is a Python library, CLI, GitHub Action, and Model Context
+  Protocol (MCP) server for deterministic software architecture recovery
+  (PKG, WCA, ACDC, ARC, LIMBO), architectural smell detection, quality metrics,
+  and path-based conformance guardrails across Java, Python, C/C++, TypeScript,
+  Go, Kotlin, and Rust.
+keywords:
+  - software-architecture
+  - architecture-recovery
+  - architectural-smells
+  - architectural-decay
+  - static-analysis
+  - model-context-protocol
+authors:
+  - family-names: Le
+    given-names: Duc
+  - family-names: Nguyen
+    given-names: Tony
+# Note: Once the Zenodo GitHub webhook is enabled for arcade-agent/arcade-agent,
+# add the Concept DOI below (e.g. `doi: 10.5281/zenodo.XXXXXXX`) so every
+# tagged release resolves to a persistent archival citation.
