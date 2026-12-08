@@ -796,11 +796,73 @@ class TypeScriptModuleResolver:
             return None, True
         return None, False
 
+    def _nearest_manifest(self, importing: Path) -> Path | None:
+        for directory in (importing.resolve().parent, *importing.resolve().parent.parents):
+            if not directory.is_relative_to(self.root):
+                return None
+            if (directory / "package.json").is_file():
+                return directory / "package.json"
+        return None
+
+    def _resolve_package_imports(
+        self, specifier: str, importing: Path,
+    ) -> ImportResolution | None:
+        """Resolve a ``#`` specifier through the nearest package.json ``imports`` map.
+
+        Returns None when no mapping applies, so the caller reports the limit.
+        """
+        manifest_path = self._nearest_manifest(importing)
+        if manifest_path is None:
+            return None
+        try:
+            imports = _read_json_object(manifest_path).get("imports")
+        except (OSError, ValueError, TypeError) as error:
+            self._record_configuration_error(manifest_path, error)
+            return None
+        if not isinstance(imports, dict):
+            return None
+
+        value: object | None = None
+        capture = ""
+        if specifier in imports:
+            value = imports[specifier]
+        else:
+            for key, candidate in imports.items():
+                if not isinstance(key, str) or key.count("*") != 1:
+                    continue
+                prefix, suffix = key.split("*", 1)
+                if (
+                    len(specifier) >= len(prefix) + len(suffix)
+                    and specifier.startswith(prefix)
+                    and specifier.endswith(suffix)
+                ):
+                    capture = specifier[len(prefix):len(specifier) - len(suffix)]
+                    value = candidate
+                    break
+        if value is None:
+            return None
+
+        relative_targets = [
+            target.replace("*", capture)
+            for target in _export_targets(value)
+            if target.startswith("./")
+        ]
+        if not relative_targets:
+            return ExternalImport()
+        for target in relative_targets:
+            module = self._lookup_path(manifest_path.parent / target)
+            if module is not None:
+                return ResolvedLocal(module, "package_imports")
+        return UnresolvedLocal("matched package.json imports but no parsed source target exists")
+
     def resolve(self, specifier: str, importing: Path) -> ImportResolution:
         """Classify and, when possible, resolve one import specifier."""
         if not is_source_import(specifier):
             return ExternalImport()
         if specifier.startswith("#"):
+            resolution = self._resolve_package_imports(specifier, importing)
+            if resolution is not None:
+                return resolution
             self._record_configuration_error(
                 importing, ValueError("unsupported package.json #imports"),
             )
