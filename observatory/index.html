@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSS Architecture Observatory — arcade-agent</title>
+  <meta name="description" content="Continuous static architecture recovery and smell tracking across 20 real-world open-source codebases powered by arcade-agent." />
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121931;
+      --surface-2: #182242;
+      --border: #25335c;
+      --text: #e6ecf8;
+      --muted: #93a4c8;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --good: #34d399;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-2: #f1f5f9;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #2563eb;
+        --accent-soft: rgba(37, 99, 235, 0.1);
+        --good: #059669;
+        --warn: #d97706;
+        --bad: #dc2626;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      max-width: 720px;
+      font-size: 0.98rem;
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn.primary:hover { opacity: 0.92; color: #fff; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .kpi .label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; font-family: var(--mono); }
+    .kpi .sub { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .callout {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 22px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .callout strong { color: var(--text); }
+    .callout a { color: var(--accent); text-decoration: none; }
+    .callout a:hover { text-decoration: underline; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.84rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .pill.active, .pill:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .search {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.88rem;
+      min-width: 230px;
+    }
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      user-select: none;
+    }
+    th:hover { color: var(--accent); }
+    th.num, td.num { text-align: right; font-family: var(--mono); }
+    tbody tr:hover { background: var(--surface-2); }
+    tbody tr:last-child td { border-bottom: none; }
+    .repo-link { color: var(--text); font-weight: 600; text-decoration: none; }
+    .repo-link:hover { color: var(--accent); text-decoration: underline; }
+    .subpath { display: block; color: var(--muted); font-size: 0.76rem; font-family: var(--mono); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.pg { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+    .score { font-weight: 700; }
+    .score.high { color: var(--good); }
+    .score.mid { color: var(--warn); }
+    .score.low { color: var(--bad); }
+    .delta { font-size: 0.76rem; margin-left: 4px; }
+    .delta.pos { color: var(--good); }
+    .delta.neg { color: var(--bad); }
+    .delta.zero { color: var(--muted); }
+    .run-link { color: var(--accent); text-decoration: none; font-family: var(--mono); font-size: 0.8rem; }
+    .run-link:hover { text-decoration: underline; }
+    footer {
+      margin-top: 28px;
+      font-size: 0.83rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>OSS Architecture Observatory</h1>
+        <p class="subtitle">
+          Reproducible static architecture recovery, coupling metrics, and ECSA 2017 smell counts across
+          20 real-world open-source repositories analyzed with <code>arcade-agent</code> (100% local, zero LLM egress).
+        </p>
+      </div>
+      <div class="nav-links">
+        <a class="btn primary" href="../docs/case-studies/postgresql-ecosystem-teardown.html">PostgreSQL Teardown (10 Repos)</a>
+        <a class="btn" href="https://github.com/arcade-agent/arcade-agent">GitHub Repo</a>
+        <a class="btn" href="../docs/ECSA_2017_SMELLS_LAB.html">ECSA 2017 Lab</a>
+      </div>
+    </header>
+
+    <section class="kpis" id="kpis">
+      <div class="kpi"><div class="label">Tracked Codebases</div><div class="val" id="kpi-repos">—</div><div class="sub" id="kpi-pg">Loading…</div></div>
+      <div class="kpi"><div class="label">Entities Parsed</div><div class="val" id="kpi-entities">—</div><div class="sub">Classes, structs, functions, methods</div></div>
+      <div class="kpi"><div class="label">Dependency Edges</div><div class="val" id="kpi-edges">—</div><div class="sub">Static import &amp; call graphs</div></div>
+      <div class="kpi"><div class="label">Analyzer Snapshot</div><div class="val" id="kpi-version">—</div><div class="sub" id="kpi-date">Snapshot date</div></div>
+    </section>
+
+    <div class="callout">
+      <strong>Methodological note:</strong> Scores and smell counts are <em>structural snapshots</em> under each
+      repository's pinned <code>source-path</code>, <code>exclude-dirs</code>, and <code>pkg</code> recovery scope —
+      <strong>not a ranking of software quality</strong>. Different languages, build layouts (e.g., Cargo workspaces vs.
+      C directory trees), and single-extension repos naturally yield different component granularities. Click any
+      <strong>Run ID</strong> to inspect the exact GitHub Actions workflow artifact. Read the
+      <a href="../docs/case-studies/postgresql-ecosystem-teardown.html">PostgreSQL Ecosystem Teardown</a> for a deep dive across 10 repos.
+    </div>
+
+    <div class="controls">
+      <div class="pills" id="filters">
+        <button class="pill active" data-filter="all">All (20)</button>
+        <button class="pill" data-filter="eco:postgresql">PostgreSQL Ecosystem (10)</button>
+        <button class="pill" data-filter="lang:rust">Rust</button>
+        <button class="pill" data-filter="lang:c">C</button>
+        <button class="pill" data-filter="lang:java">Java / Multi</button>
+        <button class="pill" data-filter="lang:typescript">TypeScript</button>
+        <button class="pill" data-filter="lang:python">Python</button>
+        <button class="pill" data-filter="lang:go">Go</button>
+      </div>
+      <input class="search" id="search" type="search" placeholder="Filter by repo, upstream, or language…" aria-label="Filter repositories" />
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-key="name">Repository</th>
+            <th data-key="language">Lang</th>
+            <th data-key="ecosystem">Cohort</th>
+            <th class="num" data-key="balanced">Balanced Score</th>
+            <th class="num" data-key="rci">RCI</th>
+            <th class="num" data-key="basic_mq">BasicMQ</th>
+            <th class="num" data-key="turbo_mq">TurboMQ</th>
+            <th class="num" data-key="components">Comps</th>
+            <th class="num" data-key="entities">Entities</th>
+            <th class="num" data-key="edges">Edges</th>
+            <th class="num" data-key="smells">Smells</th>
+            <th>Provenance</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+    <footer>
+      <div>Generated from <code>observatory/data.json</code> • All runs executed offline with <code>arcade-agent</code>.</div>
+      <div><a href="data.json">Download raw JSON</a> · <a href="https://github.com/arcade-agent/arcade-agent/blob/main/docs/PRIVACY.md">Privacy &amp; Offline Guarantee</a></div>
+    </footer>
+  </div>
+
+  <script>
+    let allRepos = [];
+    let activeFilter = 'all';
+    let searchTerm = '';
+    let sortKey = 'balanced';
+    let sortDir = -1;
+
+    const fmtInt = (n) => n == null ? '—' : Number(n).toLocaleString('en-US');
+    const fmtNum = (n, d = 4) => n == null ? '—' : Number(n).toFixed(d);
+
+    function scoreClass(v) {
+      if (v >= 0.75) return 'high';
+      if (v >= 0.50) return 'mid';
+      return 'low';
+    }
+
+    function fmtDelta(v, isInt = false) {
+      if (v == null || v === 0) return '<span class="delta zero">±0</span>';
+      const sign = v > 0 ? '+' : '';
+      const cls = isInt ? (v < 0 ? 'pos' : 'neg') : (v > 0 ? 'pos' : 'neg');
+      const txt = isInt ? `${sign}${v}` : `${sign}${v.toFixed(4)}`;
+      return `<span class="delta ${cls}">${txt}</span>`;
+    }
+
+    function cohortLabel(c) {
+      if (c === 'postgresql') return '<span class="badge pg">PostgreSQL</span>';
+      if (c === 'ai-nlp') return '<span class="badge">AI / NLP</span>';
+      return '<span class="badge">Systems / Cloud</span>';
+    }
+
+    function render() {
+      const q = searchTerm.trim().toLowerCase();
+      let rows = allRepos.filter((r) => {
+        if (activeFilter.startsWith('eco:') && r.ecosystem !== activeFilter.slice(4)) return false;
+        if (activeFilter === 'lang:java') {
+          if (r.language !== 'java' && r.language !== 'multi') return false;
+        } else if (activeFilter.startsWith('lang:') && r.language !== activeFilter.slice(5)) {
+          return false;
+        }
+        if (q && !`${r.name} ${r.upstream} ${r.language} ${r.ecosystem}`.toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      });
+
+      rows.sort((a, b) => {
+        const av = a[sortKey];
+        const bv = b[sortKey];
+        if (typeof av === 'string') return av.localeCompare(bv) * sortDir;
+        return ((av ?? -Infinity) - (bv ?? -Infinity)) * sortDir;
+      });
+
+      const tbody = document.getElementById('tbody');
+      tbody.innerHTML = rows.map((r) => {
+        const scope = r.exclude_dirs ? `${r.source_path} (excl: ${r.exclude_dirs})` : r.source_path;
+        return `
+          <tr>
+            <td>
+              <a class="repo-link" href="${r.upstream_url}" target="_blank" rel="noopener">${r.upstream}</a>
+              <span class="subpath" title="${scope}">${scope.length > 44 ? scope.slice(0, 44) + '…' : scope}</span>
+            </td>
+            <td><span class="badge">${r.language}</span></td>
+            <td>${cohortLabel(r.ecosystem)}</td>
+            <td class="num"><span class="score ${scoreClass(r.balanced)}">${fmtNum(r.balanced)}</span>${fmtDelta(r.delta_balanced_vs_prev)}</td>
+            <td class="num">${fmtNum(r.rci)}</td>
+            <td class="num">${fmtNum(r.basic_mq)}</td>
+            <td class="num">${fmtNum(r.turbo_mq, 2)}</td>
+            <td class="num">${fmtInt(r.components)}</td>
+            <td class="num">${fmtInt(r.entities)}</td>
+            <td class="num">${fmtInt(r.edges)}</td>
+            <td class="num">${fmtInt(r.smells)}${fmtDelta(r.delta_smells_vs_prev, true)}</td>
+            <td><a class="run-link" href="${r.run_url}" target="_blank" rel="noopener">#${r.run_id}</a></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    document.querySelectorAll('#filters .pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#filters .pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeFilter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    document.getElementById('search').addEventListener('input', (e) => {
+      searchTerm = e.target.value;
+      render();
+    });
+
+    document.querySelectorAll('th[data-key]').forEach((th) => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.key;
+        if (sortKey === key) {
+          sortDir *= -1;
+        } else {
+          sortKey = key;
+          sortDir = key === 'name' || key === 'language' || key === 'ecosystem' ? 1 : -1;
+        }
+        render();
+      });
+    });
+
+    fetch('./data.json')
+      .then((res) => res.json())
+      .then((data) => {
+        allRepos = data.repos || [];
+        const totalEntities = allRepos.reduce((acc, r) => acc + (r.entities || 0), 0);
+        const totalEdges = allRepos.reduce((acc, r) => acc + (r.edges || 0), 0);
+        document.getElementById('kpi-repos').textContent = `${data.total_repos}`;
+        document.getElementById('kpi-pg').textContent = `${data.postgresql_count} in PostgreSQL ecosystem`;
+        document.getElementById('kpi-entities').textContent = fmtInt(totalEntities);
+        document.getElementById('kpi-edges').textContent = fmtInt(totalEdges);
+        document.getElementById('kpi-version').textContent = `v${data.arcade_version}`;
+        document.getElementById('kpi-date').textContent = `Snapshot ${data.snapshot_date}`;
+        render();
+      })
+      .catch((err) => {
+        document.getElementById('tbody').innerHTML = `<tr><td colspan="12">Failed to load observatory data: ${err}</td></tr>`;
+      });
+  </script>
+</body>
+</html>

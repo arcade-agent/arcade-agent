@@ -568,6 +568,15 @@ arcade-agent is a Python successor to the original [ARCADE Core](https://github.
 | Classycle bytecode analysis | Java bytecode dependency extraction | tree-sitter source parsing | tree-sitter is arguably better (no compilation needed) |
 | Make dependency / Understand CSV | C-specific input formats | Missing | Niche; tree-sitter C parser covers the core need |
 
+## Observatory, Case Studies & Academic Use
+
+- **OSS Architecture Observatory:** Browse continuous, reproducible static analysis snapshots across 20 real-world open-source repositories at [arcade-agent.github.io/arcade-agent/observatory](https://arcade-agent.github.io/arcade-agent/observatory/).
+- **Case Studies:**
+  - [PostgreSQL Ecosystem Teardown (10 Repositories across C, Rust, Go, Python, and TypeScript)](docs/case-studies/postgresql-ecosystem-teardown.md)
+  - [Java Structural Analysis Case Studies (Disruptor, HikariCP, Caffeine, Dataverse, parallel-collectors)](docs/case-studies/java-structural-case-studies.md)
+- **Coursework & Labs:** Use the offline 60–90 minute [ECSA 2017 Architectural Smells & Guardrails Lab](docs/ECSA_2017_SMELLS_LAB.md) for Software Architecture courses.
+- **Citation:** If you use `arcade-agent` in research or teaching, please cite it via GitHub's **Cite this repository** button or [`CITATION.cff`](CITATION.cff).
+
 ## Contributing
 
 Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup, testing, and the PR checklist.
