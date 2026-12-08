@@ -9,13 +9,40 @@
       "include-component-in-tag": false,
       "include-v-in-tag": true,
       "extra-files": [
-        {"type": "generic", "path": "README.md"},
-        {"type": "generic", "path": "action.yml"},
-        {"type": "generic", "path": "actions/analyze/action.yml"},
-        {"type": "generic", "path": "examples/workflows/arcade-agent-analysis.yml"},
-        {"type": "generic", "path": "CITATION.cff"},
-        {"type": "json", "path": "server.json", "jsonpath": "$.version"},
-        {"type": "json", "path": "server.json", "jsonpath": "$.packages[0].version"}
+        {
+          "type": "generic",
+          "path": "README.md"
+        },
+        {
+          "type": "generic",
+          "path": "action.yml"
+        },
+        {
+          "type": "generic",
+          "path": "actions/analyze/action.yml"
+        },
+        {
+          "type": "generic",
+          "path": "examples/workflows/arcade-agent-analysis.yml"
+        },
+        {
+          "type": "generic",
+          "path": "CITATION.cff"
+        },
+        {
+          "type": "json",
+          "path": "server.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "server.json",
+          "jsonpath": "$.packages[0].version"
+        },
+        {
+          "type": "generic",
+          "path": ".github/workflows/architecture-analysis-reusable.yml"
+        }
       ]
     }
   }
