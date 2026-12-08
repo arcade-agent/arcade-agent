@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from arcade_agent import __version__
 from arcade_agent.algorithms.coupling import compute_balanced_scores, graph_quality_context
 from arcade_agent.algorithms.smells import SmellInstance
 from arcade_agent.ci.graph_filter import _filter_non_architectural_entities
@@ -171,6 +172,8 @@ def main() -> None:
     print("[5/5] Saving results...")
     source_summary = build_graph_summary(raw_graph)
     results = {
+        "analyzer_version": __version__,
+        "schema_version": "1.0",
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "repo_name": args.repo_name or repo.name,
         "language": repo.language or language,
