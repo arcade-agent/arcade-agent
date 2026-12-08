@@ -38,10 +38,6 @@
           "type": "json",
           "path": "server.json",
           "jsonpath": "$.packages[0].version"
-        },
-        {
-          "type": "generic",
-          "path": ".github/workflows/architecture-analysis-reusable.yml"
         }
       ]
     }
