@@ -82,6 +82,9 @@ def test_source_discovery_tools_document_default_test_exclusion():
         for tool in asyncio.run(get_server().list_tools())
     }
 
+    assert "clear_session" in tools
+    assert "list_sessions" in tools
+
     for name in ("ingest", "parse", "analyze", "summarize"):
         tool = tools[name]
         schema = tool.inputSchema
@@ -132,7 +135,9 @@ def test_resolve_invalid_ref():
 
 
 def test_list_sessions(sample_graph, sample_architecture):
-    from arcade_agent.tools.adapters.mcp import _session, _store
+    from datetime import datetime, timezone
+
+    from arcade_agent.tools.adapters.mcp import _list_sessions, _session, _store
 
     _session.clear()
     sid1 = _store(sample_graph, "DependencyGraph")
@@ -142,6 +147,56 @@ def test_list_sessions(sample_graph, sample_architecture):
     assert sid2 in _session
     assert _session[sid1]["label"] == "DependencyGraph"
     assert _session[sid2]["label"] == "Architecture"
+
+    listed = _list_sessions()["sessions"]
+    assert len(listed) == 2
+    for entry in listed:
+        # Existing clients keep the original fields; created_at is additive.
+        assert {"session_id", "type", "created_at"} == set(entry)
+        created_at = datetime.fromisoformat(entry["created_at"].replace("Z", "+00:00"))
+        assert created_at.tzinfo == timezone.utc
+
+
+def test_clear_session_removes_one_session(sample_graph, sample_architecture):
+    from arcade_agent.tools.adapters.mcp import _clear_session, _session, _store
+
+    _session.clear()
+    first = _store(sample_graph, "DependencyGraph")
+    second = _store(sample_architecture, "Architecture")
+
+    result = _clear_session(first)
+
+    assert result == {"cleared": 1, "session_id": first}
+    assert first not in _session
+    assert second in _session
+
+
+def test_clear_session_missing_id_returns_structured_error(sample_graph):
+    from arcade_agent.tools.adapters.mcp import _clear_session, _session, _store
+
+    _session.clear()
+    existing = _store(sample_graph, "DependencyGraph")
+
+    result = _clear_session("missing-session")
+
+    assert result == {
+        "error": "Session ID 'missing-session' not found",
+        "cleared": 0,
+    }
+    assert existing in _session
+
+
+def test_clear_all_sessions_returns_count(sample_graph, sample_architecture):
+    from arcade_agent.tools.adapters.mcp import _clear_session, _session, _store
+
+    _session.clear()
+    _store(sample_graph, "DependencyGraph")
+    _store(sample_architecture, "Architecture")
+
+    result = _clear_session()
+
+    assert result == {"cleared": 2}
+    assert _session == {}
 
 
 # ---------------------------------------------------------------------------
