@@ -35,7 +35,6 @@ def _store(obj: Any, label: str = "") -> str:
     return sid
 
 
-
 def _list_sessions() -> dict[str, list[dict[str, Any]]]:
     """Return session metadata while preserving the original list fields."""
     entries = [
