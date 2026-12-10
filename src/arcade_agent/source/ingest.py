@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import tempfile
 import tomllib
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -149,26 +151,118 @@ def _is_cargo_workspace(path: Path) -> bool:
         return False
 
 
-def _detect_source_root(path: Path, language: str | None = None) -> Path:
+_JVM_LANGUAGES = frozenset({"java", "kotlin"})
+_GRADLE_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+_GRADLE_LINE_COMMENT_RE = re.compile(r"//[^\n]*")
+_GRADLE_INCLUDE_RE = re.compile(r"\binclude(?:Flat)?\s*(?:\(|[\"'])")
+
+
+def _is_gradle_multi_module(path: Path) -> bool:
+    """Whether *path* has a Gradle settings file declaring included subprojects."""
+    for name in ("settings.gradle", "settings.gradle.kts"):
+        settings = path / name
+        try:
+            if not settings.is_file():
+                continue
+            text = settings.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        stripped = _GRADLE_BLOCK_COMMENT_RE.sub("", text)
+        stripped = _GRADLE_LINE_COMMENT_RE.sub("", stripped)
+        if _GRADLE_INCLUDE_RE.search(stripped):
+            return True
+    return False
+
+
+def _is_maven_multi_module(path: Path) -> bool:
+    """Whether *path* holds a Maven aggregator ``pom.xml`` with ``<modules>``."""
+    pom = path / "pom.xml"
+    try:
+        if not pom.is_file():
+            return False
+        root = ET.parse(pom).getroot()
+    except (OSError, ET.ParseError):
+        return False
+    for elem in root:
+        if elem.tag.rsplit("}", 1)[-1] != "modules":
+            continue
+        if any(
+            child.tag.rsplit("}", 1)[-1] == "module" and (child.text or "").strip()
+            for child in elem
+        ):
+            return True
+    return False
+
+
+def _is_jvm_multi_module(path: Path) -> bool:
+    """Whether *path* is a multi-module Gradle or Maven root."""
+    return _is_gradle_multi_module(path) or _is_maven_multi_module(path)
+
+
+def _has_eligible_source_files(
+    candidate: Path,
+    project_root: Path,
+    language: str | None,
+    exclude_tests: bool,
+    exclude_dirs: ExcludedDirectories,
+) -> bool:
+    """Return whether *candidate* contains at least one non-excluded source file."""
+    if language and language in _LANG_EXTENSIONS:
+        extensions = _LANG_EXTENSIONS[language]
+    else:
+        extensions = list(_EXT_TO_LANG.keys())
+
+    for ext in extensions:
+        for file_path in candidate.rglob(f"*{ext}"):
+            if file_path.is_file() and not is_excluded_source_path(
+                file_path,
+                project_root,
+                exclude_defaults=exclude_tests,
+                exclude_dirs=exclude_dirs,
+            ):
+                return True
+    return False
+
+
+def _detect_source_root(
+    path: Path,
+    language: str | None = None,
+    *,
+    exclude_tests: bool = True,
+    exclude_dirs: ExcludedDirectories = (),
+) -> Path:
     """Detect the main source root directory.
 
     Prefers a language-specific Maven/Gradle root when *language* is set.
-    Falls back to well-known roots, then the project root.
+    Falls back to well-known roots that contain at least one eligible source
+    file, then the project root. Multi-module workspaces (Cargo, Gradle, Maven)
+    stay at the project root so sibling modules are not dropped.
     """
-    # A Cargo workspace holds a root crate plus member crates under arbitrary
-    # directories. Narrowing it to the root's ``src`` would silently drop every
-    # member, so this probe must run before the generic source-root candidates.
+    # A Cargo workspace or multi-module JVM build holds sibling subprojects
+    # under arbitrary directories. Narrowing to a root ``src`` (e.g. docs,
+    # checkstyle, or root tests in spring-framework) would silently drop every
+    # module, so these probes must run before generic source-root candidates.
     if language == "rust" and _is_cargo_workspace(path):
         return path
+    if language in _JVM_LANGUAGES and _is_jvm_multi_module(path):
+        return path
 
+    candidates: list[str] = []
     if language:
         preferred = _LANG_PREFERRED_ROOTS.get(language)
-        if preferred and (path / preferred).is_dir():
-            return path / preferred
+        if preferred:
+            candidates.append(preferred)
+    candidates.extend(c for c in _SOURCE_ROOTS if c not in candidates)
 
-    for candidate in _SOURCE_ROOTS:
+    for candidate in candidates:
         root = path / candidate
-        if root.is_dir():
+        if root.is_dir() and _has_eligible_source_files(
+            root,
+            path,
+            language,
+            exclude_tests,
+            exclude_dirs,
+        ):
             return root
     return path
 
@@ -544,7 +638,12 @@ def _build_ingested_repo(
         search_root = None
         result_path = project_root
     elif exclude_tests and languages:
-        detected = _detect_source_root(project_root, languages[0])
+        detected = _detect_source_root(
+            project_root,
+            languages[0],
+            exclude_tests=exclude_tests,
+            exclude_dirs=exclude_dirs,
+        )
         if detected != project_root:
             effective_root = detected
             search_root = detected
