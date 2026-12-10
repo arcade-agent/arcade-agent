@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.0](https://github.com/arcade-agent/arcade-agent/compare/v0.6.0...v0.7.0) (2026-12-10)
+
+
+### Features
+
+* **mcp:** add session metadata and cleanup tool ([#178](https://github.com/arcade-agent/arcade-agent/issues/178)) ([77eea61](https://github.com/arcade-agent/arcade-agent/commit/77eea6177c844840583176420e78ee9a91a3f4b8))
+
+
+### Bug Fixes
+
+* **ingest:** avoid narrowing multi-module JVM and empty candidate roots ([#181](https://github.com/arcade-agent/arcade-agent/issues/181)) ([#183](https://github.com/arcade-agent/arcade-agent/issues/183)) ([cbb6e77](https://github.com/arcade-agent/arcade-agent/commit/cbb6e77c935fe383d4ca6e2c8dc55a3adb18bd2d))
+
 ## [0.6.0](https://github.com/arcade-agent/arcade-agent/compare/v0.5.0...v0.6.0) (2026-12-08)
 
 
