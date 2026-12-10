@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from datetime import datetime, timezone
 from typing import Any
 
 from arcade_agent.budget import enforce_budget, truncate_result
@@ -26,8 +27,41 @@ _session: dict[str, Any] = {}
 def _store(obj: Any, label: str = "") -> str:
     """Store an object in the session and return its ID."""
     sid = uuid.uuid4().hex[:12]
-    _session[sid] = {"label": label, "value": obj}
+    _session[sid] = {
+        "label": label,
+        "value": obj,
+        "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
     return sid
+
+
+def _list_sessions() -> dict[str, list[dict[str, Any]]]:
+    """Return session metadata while preserving the original list fields."""
+    entries = [
+        {
+            "session_id": sid,
+            "type": entry["label"],
+            "created_at": entry.get("created_at"),
+        }
+        for sid, entry in _session.items()
+    ]
+    return {"sessions": entries}
+
+
+def _clear_session(session_id: str | None = None) -> dict[str, Any]:
+    """Clear one stored session or all sessions and report how many were removed."""
+    if session_id is not None:
+        if session_id not in _session:
+            return {
+                "error": f"Session ID '{session_id}' not found",
+                "cleared": 0,
+            }
+        del _session[session_id]
+        return {"cleared": 1, "session_id": session_id}
+
+    cleared = len(_session)
+    _session.clear()
+    return {"cleared": cleared}
 
 
 def _resolve(ref: str | dict | Any, expected_type: str = "") -> Any:
@@ -1077,14 +1111,22 @@ def _build_server():  # type: ignore[no-untyped-def]
     def list_sessions() -> str:
         """List all objects stored in the current session.
 
-        Returns session IDs and their types so you can reference them in
-        subsequent tool calls.
+        Returns session IDs, their types, and creation timestamps so you can
+        identify and manage intermediate results.
         """
-        entries = [
-            {"session_id": sid, "type": entry["label"]}
-            for sid, entry in _session.items()
-        ]
-        return json.dumps({"sessions": entries}, indent=2)
+        return json.dumps(_list_sessions(), indent=2)
+
+    # -- clear_session ---------------------------------------------------------
+
+    @server.tool()
+    def clear_session(session_id: str | None = None) -> str:
+        """Remove one stored session, or clear every session when omitted.
+
+        Args:
+            session_id: Optional session ID to remove. When omitted, all
+                stored sessions are cleared.
+        """
+        return json.dumps(_clear_session(session_id), indent=2)
 
     return server
 
