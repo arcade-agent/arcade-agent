@@ -186,3 +186,105 @@ def test_ingest_rejects_unknown_single_language(fixtures_dir: Path):
     root = fixtures_dir / "maven_java_kotlin"
     with pytest.raises(ValueError, match="Unknown language"):
         ingest(str(root), language="cobol")
+
+
+def test_ingest_spring_style_multimodule_root_src_discovers_modules(tmp_path: Path):
+    """Regression for #181: root src/ with docs/tests must not drop Gradle modules."""
+    (tmp_path / "settings.gradle").write_text(
+        'include "spring-core"\ninclude "spring-beans"\nrootProject.name = "spring"\n'
+    )
+    (tmp_path / "src/docs").mkdir(parents=True)
+    (tmp_path / "src/docs/overview.adoc").write_text("= Docs\n")
+    (tmp_path / "src/checkstyle").mkdir(parents=True)
+    (tmp_path / "src/checkstyle/checkstyle.xml").write_text("<module/>\n")
+    root_test = tmp_path / "src/test/java/org/springframework/RootTest.java"
+    root_test.parent.mkdir(parents=True)
+    root_test.write_text("package org.springframework; class RootTest {}\n")
+
+    core_main = tmp_path / "spring-core/src/main/java/org/springframework/core/Core.java"
+    core_main.parent.mkdir(parents=True)
+    core_main.write_text("package org.springframework.core; public class Core {}\n")
+    core_test = tmp_path / "spring-core/src/test/java/org/springframework/core/CoreTest.java"
+    core_test.parent.mkdir(parents=True)
+    core_test.write_text("package org.springframework.core; class CoreTest {}\n")
+    core_fixture = (
+        tmp_path / "spring-core/src/testFixtures/java/org/springframework/core/CoreFixture.java"
+    )
+    core_fixture.parent.mkdir(parents=True)
+    core_fixture.write_text("package org.springframework.core; class CoreFixture {}\n")
+
+    beans_main = tmp_path / "spring-beans/src/main/java/org/springframework/beans/Bean.java"
+    beans_main.parent.mkdir(parents=True)
+    beans_main.write_text("package org.springframework.beans; public class Bean {}\n")
+
+    default_repo = ingest(str(tmp_path), language="java", exclude_tests=True)
+    assert default_repo.path.resolve() == tmp_path.resolve()
+    assert set(default_repo.source_files) == {core_main, beans_main}
+
+    full_repo = ingest(str(tmp_path), language="java", exclude_tests=False)
+    assert set(full_repo.source_files) == {
+        root_test,
+        core_main,
+        core_test,
+        core_fixture,
+        beans_main,
+    }
+
+    module_repo = ingest(str(tmp_path / "spring-core"), language="java", exclude_tests=True)
+    assert module_repo.path.resolve() == (tmp_path / "spring-core/src/main/java").resolve()
+    assert module_repo.source_files == [core_main]
+
+
+def test_ingest_skips_test_only_root_src_without_build_file(tmp_path: Path):
+    """Generic candidate roots with zero non-excluded files must fall back to root."""
+    root_test = tmp_path / "src/test/java/com/example/RootTest.java"
+    root_test.parent.mkdir(parents=True)
+    root_test.write_text("package com.example; class RootTest {}\n")
+
+    mod_main = tmp_path / "module-a/src/main/java/com/example/App.java"
+    mod_main.parent.mkdir(parents=True)
+    mod_main.write_text("package com.example; public class App {}\n")
+
+    repo = ingest(str(tmp_path), language="java", exclude_tests=True)
+    assert repo.path.resolve() == tmp_path.resolve()
+    assert repo.source_files == [mod_main]
+
+
+def test_ingest_maven_multimodule_with_root_src_keeps_all_modules(tmp_path: Path):
+    """Maven aggregator pom.xml with <modules> must not narrow to root src/main/java."""
+    (tmp_path / "pom.xml").write_text(
+        '<project xmlns="http://maven.apache.org/POM/4.0.0">\n'
+        "  <modules><module>mod-a</module></modules>\n"
+        "</project>\n"
+    )
+    root_main = tmp_path / "src/main/java/com/example/RootApp.java"
+    root_main.parent.mkdir(parents=True)
+    root_main.write_text("package com.example; public class RootApp {}\n")
+
+    mod_main = tmp_path / "mod-a/src/main/java/com/example/ModA.java"
+    mod_main.parent.mkdir(parents=True)
+    mod_main.write_text("package com.example; public class ModA {}\n")
+    mod_test = tmp_path / "mod-a/src/test/java/com/example/ModATest.java"
+    mod_test.parent.mkdir(parents=True)
+    mod_test.write_text("package com.example; class ModATest {}\n")
+
+    repo = ingest(str(tmp_path), language="java", exclude_tests=True)
+    assert repo.path.resolve() == tmp_path.resolve()
+    assert set(repo.source_files) == {root_main, mod_main}
+
+
+def test_ingest_single_module_gradle_with_commented_include_still_narrows(tmp_path: Path):
+    """Single-module Gradle repos (even with commented include) keep source-root narrowing."""
+    (tmp_path / "settings.gradle").write_text(
+        'rootProject.name = "single"\n// include "ignored"\n/* include "also-ignored" */\n'
+    )
+    main_java = tmp_path / "src/main/java/com/example/App.java"
+    main_java.parent.mkdir(parents=True)
+    main_java.write_text("package com.example; public class App {}\n")
+    test_java = tmp_path / "src/test/java/com/example/AppTest.java"
+    test_java.parent.mkdir(parents=True)
+    test_java.write_text("package com.example; class AppTest {}\n")
+
+    repo = ingest(str(tmp_path), language="java", exclude_tests=True)
+    assert repo.path.resolve() == (tmp_path / "src/main/java").resolve()
+    assert repo.source_files == [main_java]
