@@ -10,6 +10,7 @@ from arcade_agent.exporters.html import export_html
 from arcade_agent.exporters.json import export_json
 from arcade_agent.exporters.mermaid import build_mermaid_diagram
 from arcade_agent.exporters.rsf import export_rsf
+from arcade_agent.exporters.sarif import export_sarif
 from arcade_agent.parsers.graph import DependencyGraph
 from arcade_agent.tools.registry import tool
 
@@ -18,7 +19,7 @@ from arcade_agent.tools.registry import tool
     name="visualize",
     description=(
         "Generate architecture reports and diagrams "
-        "in HTML, DOT, JSON, RSF, or Mermaid format."
+        "in HTML, DOT, JSON, RSF, Mermaid, or SARIF format."
     ),
 )
 def visualize(
@@ -42,7 +43,7 @@ def visualize(
         smells: Detected architectural smells.
         metrics: Computed quality metrics.
         output: Output file path.
-        format: Output format (html, dot, json, rsf, mermaid). Auto-detected from extension.
+        format: Output format (html, dot, json, rsf, mermaid, sarif). Auto-detected from extension.
         concerns: Optional dict mapping component name to concern labels (LLM-extracted).
 
     Returns:
@@ -59,14 +60,14 @@ def visualize(
     if format is None:
         ext_map = {
             ".html": "html", ".dot": "dot", ".json": "json", ".rsf": "rsf",
-            ".md": "mermaid", ".mmd": "mermaid",
+            ".md": "mermaid", ".mmd": "mermaid", ".sarif": "sarif",
         }
         format = ext_map.get(output_path.suffix.lower(), "html")
     else:
         format = format.lower()
 
-    if format not in {"html", "dot", "json", "rsf", "mermaid"}:
-        raise ValueError(f"Unknown format: {format}. Use: html, dot, json, rsf, mermaid")
+    if format not in {"html", "dot", "json", "rsf", "mermaid", "sarif"}:
+        raise ValueError(f"Unknown format: {format}. Use: html, dot, json, rsf, mermaid, sarif")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -86,6 +87,9 @@ def visualize(
         output_path.write_text(content)
     elif format == "mermaid":
         content = build_mermaid_diagram(architecture, dep_graph)
+        output_path.write_text(content)
+    elif format == "sarif":
+        content = export_sarif(smells, repo_name=repo_name, version=version)
         output_path.write_text(content)
 
     return str(output_path)
