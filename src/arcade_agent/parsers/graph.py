@@ -1,5 +1,6 @@
 """Dependency graph data models."""
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
 
@@ -112,6 +113,35 @@ class DependencyGraph:
                 ),
             )
         return coverage
+
+    def slice_subgraph(self, entity_fqns: set[str]) -> "DependencyGraph":
+        """Isolate selected entities and record edges crossing the slice boundary."""
+        entities = {key: deepcopy(e) for key, e in self.entities.items() if key in entity_fqns}
+        edges = []
+        incoming = outgoing = 0
+        for edge in self.edges:
+            if edge.source in entities:
+                if edge.target in entities:
+                    edges.append(deepcopy(edge))
+                else:
+                    outgoing += 1
+            elif edge.target in entities:
+                incoming += 1
+
+        packages = {}
+        for name, members in self.packages.items():
+            selected = [member for member in members if member in entities]
+            if selected:
+                packages[name] = selected
+
+        metadata = deepcopy(self.metadata)
+        if "relation_coverage" in metadata:
+            coverage = self.relation_coverage()
+            metadata["relation_coverage"] = {
+                lang: coverage[lang] for lang in sorted({e.language for e in entities.values()})
+            }
+        metadata["boundary"] = {"external_in_edges": incoming, "external_out_edges": outgoing}
+        return DependencyGraph(entities, edges, packages, metadata)
 
     def merge(self, other: "DependencyGraph") -> "DependencyGraph":
         """Merge another graph into this one, returning a new graph."""
