@@ -108,6 +108,22 @@ def _graph_quality_warning_lines(
     return lines
 
 
+def _analyzer_version_delta_note(
+    baseline: dict[str, object] | None,
+    current: dict[str, object] | None,
+) -> str | None:
+    """Flag comparisons across analyzer releases, including legacy snapshots."""
+    if not baseline or not current:
+        return None
+    before = baseline.get("analyzer_version")
+    after = current.get("analyzer_version")
+    if before == after:
+        return None
+    if not before or not after:
+        return "> Analyzer version missing from one snapshot. Compare metrics with care."
+    return "> Analyzer versions differ. Some metric changes may come from the analyzer upgrade."
+
+
 def _graph_quality_delta_note(
     baseline: dict[str, object] | None,
     current: dict[str, object] | None,
@@ -768,6 +784,9 @@ def _write_step_summary(path: Path, report: dict) -> None:
         *_graph_quality_warning_lines(baseline, "Baseline"),
         *_graph_quality_warning_lines(current, "Current"),
     ]
+    version_note = _analyzer_version_delta_note(baseline, current)
+    if version_note:
+        quality_warning.append(version_note)
     delta_note = _graph_quality_delta_note(baseline, current)
     if delta_note:
         quality_warning.append(delta_note)
@@ -917,6 +936,9 @@ def build_comment(
         *_graph_quality_warning_lines(baseline, "Baseline"),
         *_graph_quality_warning_lines(current, "Current"),
     ]
+    version_note = _analyzer_version_delta_note(baseline, current)
+    if version_note:
+        quality_warning.append(version_note)
     delta_note = _graph_quality_delta_note(baseline, current)
     if delta_note:
         quality_warning.append(delta_note)
