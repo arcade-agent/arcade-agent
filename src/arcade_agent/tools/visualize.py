@@ -5,6 +5,7 @@ from pathlib import Path
 from arcade_agent.algorithms.architecture import Architecture
 from arcade_agent.algorithms.metrics import MetricResult
 from arcade_agent.algorithms.smells import SmellInstance
+from arcade_agent.exporters.csv import export_components_csv
 from arcade_agent.exporters.dot import export_dot
 from arcade_agent.exporters.html import export_html
 from arcade_agent.exporters.json import export_json
@@ -18,7 +19,7 @@ from arcade_agent.tools.registry import tool
     name="visualize",
     description=(
         "Generate architecture reports and diagrams "
-        "in HTML, DOT, JSON, RSF, or Mermaid format."
+        "in HTML, DOT, JSON, RSF, CSV, or Mermaid format."
     ),
 )
 def visualize(
@@ -42,7 +43,7 @@ def visualize(
         smells: Detected architectural smells.
         metrics: Computed quality metrics.
         output: Output file path.
-        format: Output format (html, dot, json, rsf, mermaid). Auto-detected from extension.
+        format: Output format (html, dot, json, rsf, mermaid, csv). Auto-detected from extension.
         concerns: Optional dict mapping component name to concern labels (LLM-extracted).
 
     Returns:
@@ -59,14 +60,14 @@ def visualize(
     if format is None:
         ext_map = {
             ".html": "html", ".dot": "dot", ".json": "json", ".rsf": "rsf",
-            ".md": "mermaid", ".mmd": "mermaid",
+            ".md": "mermaid", ".mmd": "mermaid", ".csv": "csv",
         }
         format = ext_map.get(output_path.suffix.lower(), "html")
     else:
         format = format.lower()
 
-    if format not in {"html", "dot", "json", "rsf", "mermaid"}:
-        raise ValueError(f"Unknown format: {format}. Use: html, dot, json, rsf, mermaid")
+    if format not in {"html", "dot", "json", "rsf", "mermaid", "csv"}:
+        raise ValueError(f"Unknown format: {format}. Use: html, dot, json, rsf, mermaid, csv")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -74,6 +75,10 @@ def visualize(
         export_html(
             repo_name, version, dep_graph, architecture,
             smells, metrics, output_path, concerns=concerns,
+        )
+    elif format == "csv":
+        output_path.write_text(
+            export_components_csv(architecture, dep_graph), encoding="utf-8", newline=""
         )
     elif format == "dot":
         content = export_dot(architecture, dep_graph)

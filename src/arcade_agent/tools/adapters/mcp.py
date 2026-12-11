@@ -632,7 +632,7 @@ def _build_server():  # type: ignore[no-untyped-def]
             smells: Session ID from a previous 'detect_smells' call (optional).
             metrics: Session ID from a previous 'compute_metrics' call (optional).
             output: Output file path (default: report.html).
-            format: Output format (html, dot, json, rsf, mermaid). Auto-detected from extension.
+            format: Output format (html, dot, json, rsf, mermaid, csv). Inferred from extension.
             max_tokens: Optional token budget for the response.
         """
         from arcade_agent.tools.visualize import visualize as _visualize
