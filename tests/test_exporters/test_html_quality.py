@@ -136,3 +136,14 @@ def test_html_report_does_not_warn_for_unlinked_only_imports(
     )
 
     assert "Qualified dependency-graph metrics" not in output.read_text()
+
+
+def test_copy_mermaid_preserves_source_after_render(tmp_path, monkeypatch):
+    source = "graph TD\nA --> B & C </textarea>"
+    monkeypatch.setattr("arcade_agent.exporters.html.build_mermaid_diagram", lambda *_: source)
+    output = tmp_path / "report.html"
+    export_html("demo", "v1", DependencyGraph(), Architecture(components=[]), [], [], output)
+    html = output.read_text()
+    assert 'id="copy-mermaid">Copy Mermaid</button>' in html
+    assert 'hidden>graph TD\nA --&gt; B &amp; C &lt;/textarea&gt;</textarea>' in html
+    assert "navigator.clipboard.writeText(source.value)" in html
