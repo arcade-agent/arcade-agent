@@ -62,17 +62,22 @@ def _node_id(name: str) -> str:
 def build_mermaid_diagram(
     architecture: Architecture,
     dep_graph: DependencyGraph,
+    direction: str = "TD",
 ) -> str:
     """Build a Mermaid.js flowchart of the architecture.
 
     Args:
         architecture: The recovered architecture.
         dep_graph: The dependency graph.
+        direction: Mermaid flow direction (TD, TB, LR, RL or BT).
 
     Returns:
         Mermaid diagram source string.
     """
-    lines = ["graph TD"]
+    direction = direction.upper()
+    if direction not in {"TD", "TB", "LR", "RL", "BT"}:
+        raise ValueError("Mermaid direction must be TD, TB, LR, RL or BT")
+    lines = [f"graph {direction}"]
 
     for comp in architecture.components:
         nid = mermaid_node_id(comp.name)
