@@ -177,8 +177,27 @@ REPORT_TEMPLATE = Template("""\
 
     <h2 id="diagram">Architecture Diagram</h2>
     <div class="card">
+        <button type="button" id="copy-mermaid">Copy Mermaid</button>
+        <textarea id="mermaid-source" aria-label="Mermaid source" readonly
+            hidden>{{ mermaid_diagram | e }}</textarea>
+        <script>
+            const copyButton = document.getElementById('copy-mermaid');
+            const source = document.getElementById('mermaid-source');
+            copyButton.addEventListener('click', async () => {
+                try {
+                    await navigator.clipboard.writeText(source.value);
+                    copyButton.textContent = 'Copied!';
+                    setTimeout(() => { copyButton.textContent = 'Copy Mermaid'; }, 1500);
+                } catch {
+                    source.hidden = false;
+                    source.focus();
+                    source.select();
+                    copyButton.textContent = 'Select Mermaid source';
+                }
+            });
+        </script>
         <pre class="mermaid">
-{{ mermaid_diagram }}
+{{ mermaid_diagram | e }}
         </pre>
     </div>
 
