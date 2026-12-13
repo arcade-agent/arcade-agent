@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use arcade-agent in academic research, coursework, or architecture evaluations, please cite it using the metadata below."
 title: "arcade-agent: Local-First Software Architecture Recovery, Smell Detection, and Guardrail Toolkit"
 type: software
-version: "0.6.0" # x-release-please-version
+version: "0.7.0" # x-release-please-version
 license: MIT
 repository-code: "https://github.com/arcade-agent/arcade-agent"
 url: "https://arcade-agent.github.io/arcade-agent/"
