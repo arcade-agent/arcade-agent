@@ -5,6 +5,26 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.0](https://github.com/arcade-agent/arcade-agent/compare/v0.6.0...v0.7.0) (2026-12-13)
+
+
+### Features
+
+* **exporters:** add SARIF 2.1.0 output ([#129](https://github.com/arcade-agent/arcade-agent/issues/129)) ([#184](https://github.com/arcade-agent/arcade-agent/issues/184)) ([bfb1e24](https://github.com/arcade-agent/arcade-agent/commit/bfb1e24a687c6f68a0ca061756f0375648c191b5))
+* **graph:** slice module dependencies and count boundary edges ([#189](https://github.com/arcade-agent/arcade-agent/issues/189)) ([3634fe2](https://github.com/arcade-agent/arcade-agent/commit/3634fe2193e7f54f89ee9e9752d3064c99c159c6))
+* **guard:** add opt-in JSONL audit logging ([#134](https://github.com/arcade-agent/arcade-agent/issues/134)) ([#185](https://github.com/arcade-agent/arcade-agent/issues/185)) ([2a8de14](https://github.com/arcade-agent/arcade-agent/commit/2a8de1436d90207575578ec9013259517fe42fab))
+* **html:** copy Mermaid source from rendered reports ([#198](https://github.com/arcade-agent/arcade-agent/issues/198)) ([b74fb67](https://github.com/arcade-agent/arcade-agent/commit/b74fb670df178fb1b38e5ce1f9d9b734c1b7d3d6))
+* **mcp:** add session metadata and cleanup tool ([#178](https://github.com/arcade-agent/arcade-agent/issues/178)) ([77eea61](https://github.com/arcade-agent/arcade-agent/commit/77eea6177c844840583176420e78ee9a91a3f4b8))
+* **mermaid:** allow callers to choose the diagram direction ([#186](https://github.com/arcade-agent/arcade-agent/issues/186)) ([739e5f1](https://github.com/arcade-agent/arcade-agent/commit/739e5f125f3a6987e446993fb6fb59a48d4f68be))
+* **metrics:** check module size and connectivity before L2 recovery ([#191](https://github.com/arcade-agent/arcade-agent/issues/191)) ([57b84f0](https://github.com/arcade-agent/arcade-agent/commit/57b84f010278ead2cd9a84935682883ad2d4cf6e))
+* **metrics:** report damped and entity-weighted module scores ([#192](https://github.com/arcade-agent/arcade-agent/issues/192)) ([178acd7](https://github.com/arcade-agent/arcade-agent/commit/178acd7be95f0b09e55e1b354c9d957f359e2f64))
+
+
+### Bug Fixes
+
+* **ci:** flag comparisons across analyzer versions ([#187](https://github.com/arcade-agent/arcade-agent/issues/187)) ([ddce9f0](https://github.com/arcade-agent/arcade-agent/commit/ddce9f09ae4c574178fc1c9d3b6fe35ab361590d))
+* **ingest:** avoid narrowing multi-module JVM and empty candidate roots ([#181](https://github.com/arcade-agent/arcade-agent/issues/181)) ([#183](https://github.com/arcade-agent/arcade-agent/issues/183)) ([cbb6e77](https://github.com/arcade-agent/arcade-agent/commit/cbb6e77c935fe383d4ca6e2c8dc55a3adb18bd2d))
+
 ## [0.6.0](https://github.com/arcade-agent/arcade-agent/compare/v0.5.0...v0.6.0) (2026-12-08)
 
 
