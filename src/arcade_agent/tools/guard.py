@@ -15,6 +15,8 @@ graph, so they are cheap enough to call on every edit.
 
 import copy
 import json
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,7 @@ from arcade_agent.parsers.graph import DependencyGraph
 from arcade_agent.tools.registry import tool
 
 SPEC_FILENAME = "architecture.spec.json"
+AUDIT_LOG_ENV = "ARCADE_GUARD_AUDIT_LOG"
 
 _BUDGETS: dict[str, Any] = {
     "no_cycles": True,
@@ -136,6 +139,35 @@ def find_spec(source_path: str, spec_path: str | None = None) -> Path:
     return path
 
 
+def _append_audit_event(log_path: Path, event: dict[str, Any]) -> None:
+    """Append one UTF-8 JSONL audit event, creating its parent directory."""
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("a", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def _record_audit_event(
+    tool_name: str,
+    verdict: str,
+    allowed: bool | None,
+    summary: dict[str, int],
+) -> None:
+    """Write a minimal audit record only when explicitly configured."""
+    raw_path = os.environ.get(AUDIT_LOG_ENV)
+    if not raw_path or not raw_path.strip():
+        return
+    event = {
+        "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace(
+            "+00:00", "Z"
+        ),
+        "tool": tool_name,
+        "verdict": verdict,
+        "allowed": allowed,
+        "summary": summary,
+    }
+    _append_audit_event(Path(raw_path).expanduser(), event)
+
+
 @tool(
     name="init_spec",
     description="Scaffold an architecture.spec.json from a template (layered, "
@@ -215,6 +247,39 @@ def _evaluate(
     return dep_graph, mapping, edges, violations, not_evaluated
 
 
+def _check_architecture_result(
+    source_path: str,
+    spec_path: str | None = None,
+    dep_graph: DependencyGraph | None = None,
+    language: str | None = None,
+    use_cache: bool = True,
+    baseline_num_smells: int | None = None,
+) -> dict[str, Any]:
+    spec = c.load_spec(find_spec(source_path, spec_path))
+    graph, mapping, edges, violations, not_evaluated = _evaluate(
+        source_path, spec, dep_graph, language, use_cache, baseline_num_smells
+    )
+    errors = sum(1 for v in violations if v.severity == c.ERROR)
+    sizes: dict[str, int] = {}
+    for comp in mapping.values():
+        sizes[comp] = sizes.get(comp, 0) + 1
+    return {
+        "verdict": c.verdict(violations),
+        "errors": errors,
+        "warnings": len(violations) - errors,
+        "violations": [v.to_dict() for v in violations],
+        "component_edges": [
+            {"from": src, "to": dst, "count": count}
+            for (src, dst), count in sorted(edges.items())
+        ],
+        "component_sizes": {key: sizes[key] for key in sorted(sizes)},
+        "num_entities": graph.num_entities,
+        "unmapped_entities": sizes.get(c.UNMAPPED, 0),
+        "spec_coverage": c.spec_coverage(mapping),
+        "budgets_not_evaluated": not_evaluated,
+    }
+
+
 @tool(
     name="check_architecture",
     description="Check a codebase against its architecture.spec.json. Returns "
@@ -245,28 +310,24 @@ def check_architecture(
         number of entities no component glob matched, and ``spec_coverage``
         (the fraction of entities the spec maps to a component).
     """
-    spec = c.load_spec(find_spec(source_path, spec_path))
-    graph, mapping, edges, violations, not_evaluated = _evaluate(
-        source_path, spec, dep_graph, language, use_cache, baseline_num_smells
+    result = _check_architecture_result(
+        source_path, spec_path, dep_graph, language, use_cache, baseline_num_smells
     )
-    errors = sum(1 for v in violations if v.severity == c.ERROR)
-    sizes: dict[str, int] = {}
-    for comp in mapping.values():
-        sizes[comp] = sizes.get(comp, 0) + 1
-    return {
-        "verdict": c.verdict(violations),
-        "errors": errors,
-        "warnings": len(violations) - errors,
-        "violations": [v.to_dict() for v in violations],
-        "component_edges": [
-            {"from": s, "to": t, "count": n} for (s, t), n in sorted(edges.items())
-        ],
-        "component_sizes": {k: sizes[k] for k in sorted(sizes)},
-        "num_entities": graph.num_entities,
-        "unmapped_entities": sizes.get(c.UNMAPPED, 0),
-        "spec_coverage": c.spec_coverage(mapping),
-        "budgets_not_evaluated": not_evaluated,
-    }
+    _record_audit_event(
+        "check_architecture",
+        result["verdict"],
+        result["verdict"] != "FAIL",
+        {
+            "error_count": result["errors"],
+            "warning_count": result["warnings"],
+            "violation_count": len(result["violations"]),
+            "component_count": len(result["component_sizes"]),
+            "component_edge_count": len(result["component_edges"]),
+            "entity_count": result["num_entities"],
+            "unmapped_entity_count": result["unmapped_entities"],
+        },
+    )
+    return result
 
 
 @tool(
@@ -291,7 +352,17 @@ def propose_placement(
         Suggested component, layer, path convention, and dependency guidance.
     """
     spec = c.load_spec(find_spec(source_path, spec_path))
-    return c.propose_placement(spec, intent)
+    result = c.propose_placement(spec, intent)
+    _record_audit_event(
+        "propose_placement",
+        "SUGGESTED" if result["suggested_component"] is not None else "NO_MATCH",
+        None,
+        {
+            "may_depend_on_count": len(result["may_depend_on"]),
+            "must_not_depend_on_count": len(result["must_not_depend_on"]),
+        },
+    )
+    return result
 
 
 @tool(
@@ -323,7 +394,7 @@ def preview_impact(
     if unknown:
         raise ValueError(f"Unknown component(s) {unknown}; the spec defines {known}")
     problems = c.dependency_problems(spec, from_component, to_component)
-    return {
+    result = {
         "from": from_component,
         "to": to_component,
         "allowed": not problems,
@@ -331,6 +402,13 @@ def preview_impact(
             {"rule": p.rule, "message": p.message, "fix": p.fix} for p in problems
         ],
     }
+    _record_audit_event(
+        "preview_impact",
+        "ALLOWED" if result["allowed"] else "BLOCKED",
+        bool(result["allowed"]),
+        {"problem_count": len(problems)},
+    )
+    return result
 
 
 @tool(
@@ -355,7 +433,18 @@ def remediate(
     Returns:
         Verdict and the ordered list of actions.
     """
-    result = check_architecture(source_path, spec_path, dep_graph, language)
+    result = _check_architecture_result(source_path, spec_path, dep_graph, language)
     rank = {c.ERROR: 0, c.WARN: 1}
     actions = sorted(result["violations"], key=lambda v: rank.get(v["severity"], 2))
-    return {"verdict": result["verdict"], "actions": actions}
+    audit_result = {"verdict": result["verdict"], "actions": actions}
+    _record_audit_event(
+        "remediate",
+        audit_result["verdict"],
+        audit_result["verdict"] != "FAIL",
+        {
+            "action_count": len(actions),
+            "error_count": sum(1 for action in actions if action["severity"] == c.ERROR),
+            "warning_count": sum(1 for action in actions if action["severity"] == c.WARN),
+        },
+    )
+    return audit_result

@@ -352,6 +352,19 @@ arcade-guard preview . --from api --to store     # WOULD VIOLATE
 arcade-guard check . --fail-on error             # exit 1 on FAIL
 ```
 
+Audit logging is opt-in and local. Set `ARCADE_GUARD_AUDIT_LOG` for MCP/tool
+calls, or pass `--audit-log <path>` to `propose`, `preview`, `check`, or
+`remediate`:
+
+```bash
+arcade-guard check . --audit-log .arcade/guard-audit.jsonl
+```
+
+Each appended JSONL event contains a UTC timestamp, tool name, verdict/allowed
+status, and aggregate counts only. It does not record source code, file paths,
+or the plain-language placement intent. With neither option configured, no
+log file or directory is created.
+
 Verdicts are deterministic: entities are assigned to components by path, not by
 clustering, and `preview_impact` and `check_architecture` evaluate the same
 rule function, so they cannot disagree. Conformance is computed over

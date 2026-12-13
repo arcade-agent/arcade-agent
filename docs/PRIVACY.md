@@ -11,7 +11,8 @@ in CI.
   algorithms (`pkg`, `wca`, `acdc`), `detect_smells` (heuristic mode),
   `compute_metrics`, `visualize`, the `arcade-guard` guardrail and
   `arcade-self-analysis` — runs entirely in-process on your machine. No code
-  or metadata leaves it.
+  or metadata leaves it. The guardrail can optionally append aggregate audit
+  events to a local JSONL file; this is disabled by default.
 - Only two opt-in paths use an LLM: concern-based smell detection
   (`use_llm=True` / `--use-llm`) and LLM-backed recovery
   (`algorithm="arc"` or `algorithm="limbo"`).
@@ -37,7 +38,7 @@ described in the next section.
 | `detect_smells` (`use_llm=False`, the default) | Heuristic detection: entity-count thresholds and name/suffix matching. | None |
 | `analyze` (one-call) | Defaults are `use_llm=False` and `algorithm="pkg"`, so the whole pipeline is local unless you opt in. | None |
 | `compute_metrics`, `visualize` | Compute metrics and write the HTML report to a local file. | None |
-| `arcade-guard` (`init`, `propose`, `preview`, `check`) | Path-glob based architecture guardrail; verdicts are deterministic (entities are assigned by path, not clustering). | None |
+| `arcade-guard` (`init`, `propose`, `preview`, `check`, `remediate`) | Path-glob based architecture guardrail. Optional `ARCADE_GUARD_AUDIT_LOG` / `--audit-log` appends only UTC timestamp, tool, verdict/allowed and aggregate counts to a local JSONL file; disabled by default, with no source code, paths or intent text recorded. | None |
 | `arcade-self-analysis` | Runs the local pipeline over this repository's own source (`recover` + smells + metrics). No LLM step. | None |
 | `arcade-compare-baseline`, `arcade-arch-diff` | Compare a run against a checked-in baseline. Local only. | None |
 | `arcade-mcp` (MCP server) | Exposes the same local tools to an AI agent; the agent must still opt in to the LLM paths below. | None |
