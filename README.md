@@ -78,7 +78,7 @@ print(len(result.architecture.components), len(result.smells))
 | `compute_metrics` | Calculate RCI, TurboMQ, connectivity metrics |
 | `compare` | Component-match comparison across versions (Jaccard over a one-to-one matching; not the published a2a) |
 | `changelog_architecture` | Architectural changelog between two versions: components added/removed/renamed/rewritten/split/merged, entities that changed component, smell and metric deltas |
-| `visualize` | Generate HTML reports, DOT, Mermaid, JSON, RSF |
+| `visualize` | Generate HTML reports, DOT, Mermaid, JSON, RSF, SARIF |
 | `query` | Explore recovered architecture interactively |
 | `summarize` | Codebase overview with package tree, hotspots, entry points; drill-down via `focus` |
 | `explain_component` | Component detail: API surface, dependencies, cohesion |
@@ -517,7 +517,7 @@ arcade-agent ports and extends the capabilities of the original [ARCADE](https:/
 | Balanced architecture score | Done | Derived reporting score combining core metrics, principle signals, and smell burden |
 | Component-match comparison | Done | Hungarian algorithm on Jaccard similarity (the published a2a, based on transform operations, is not implemented) |
 | Multi-language parsing | Done | Java, Python, C/C++, TypeScript/JavaScript, Go (full); Kotlin, Rust (structural); polyglot merge+relink via `languages=[...]` / `language="multi"` (cross-language edges within the JVM family only) |
-| 5 export formats | Done | HTML, DOT, JSON, RSF, Mermaid |
+| 6 export formats | Done | HTML, DOT, JSON, RSF, Mermaid, SARIF |
 | LLM concern extraction | Done | Claude CLI for semantic BCO/SPF detection |
 | MCP server | Done | Expose tools to AI agents via Model Context Protocol with session store |
 | Token-budget truncation | Done | Progressive output reduction to fit agent context windows |
