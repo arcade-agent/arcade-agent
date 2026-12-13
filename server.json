@@ -3,7 +3,7 @@
   "name": "io.github.arcade-agent/arcade-mcp",
   "title": "ARCADE Agent MCP",
   "description": "Local-first software architecture recovery, smell detection, and guardrail MCP server.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "websiteUrl": "https://arcade-agent.github.io/arcade-agent/",
   "repository": {
     "url": "https://github.com/arcade-agent/arcade-agent",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "arcade-agent",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

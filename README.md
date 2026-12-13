@@ -78,7 +78,7 @@ print(len(result.architecture.components), len(result.smells))
 | `compute_metrics` | Calculate RCI, TurboMQ, connectivity metrics |
 | `compare` | Component-match comparison across versions (Jaccard over a one-to-one matching; not the published a2a) |
 | `changelog_architecture` | Architectural changelog between two versions: components added/removed/renamed/rewritten/split/merged, entities that changed component, smell and metric deltas |
-| `visualize` | Generate HTML reports, DOT, Mermaid, JSON, RSF |
+| `visualize` | Generate HTML reports, DOT, Mermaid, JSON, RSF, SARIF |
 | `query` | Explore recovered architecture interactively |
 | `summarize` | Codebase overview with package tree, hotspots, entry points; drill-down via `focus` |
 | `explain_component` | Component detail: API surface, dependencies, cohesion |
@@ -352,6 +352,19 @@ arcade-guard preview . --from api --to store     # WOULD VIOLATE
 arcade-guard check . --fail-on error             # exit 1 on FAIL
 ```
 
+Audit logging is opt-in and local. Set `ARCADE_GUARD_AUDIT_LOG` for MCP/tool
+calls, or pass `--audit-log <path>` to `propose`, `preview`, `check`, or
+`remediate`:
+
+```bash
+arcade-guard check . --audit-log .arcade/guard-audit.jsonl
+```
+
+Each appended JSONL event contains a UTC timestamp, tool name, verdict/allowed
+status, and aggregate counts only. It does not record source code, file paths,
+or the plain-language placement intent. With neither option configured, no
+log file or directory is created.
+
 Verdicts are deterministic: entities are assigned to components by path, not by
 clustering, and `preview_impact` and `check_architecture` evaluate the same
 rule function, so they cannot disagree. Conformance is computed over
@@ -422,17 +435,17 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: arcade-agent/arcade-agent/actions/analyze@v0.6.0 # x-release-please-version
+      - uses: arcade-agent/arcade-agent/actions/analyze@v0.7.0 # x-release-please-version
         with:
-          arcade-agent-version: "0.6.0" # x-release-please-version
+          arcade-agent-version: "0.7.0" # x-release-please-version
 ```
 
 Common optional inputs:
 
 ```yaml
-      - uses: arcade-agent/arcade-agent/actions/analyze@v0.6.0 # x-release-please-version
+      - uses: arcade-agent/arcade-agent/actions/analyze@v0.7.0 # x-release-please-version
         with:
-          arcade-agent-version: "0.6.0" # x-release-please-version
+          arcade-agent-version: "0.7.0" # x-release-please-version
           source-path: "."
           language: ""
           exclude-tests: "true"
@@ -443,7 +456,7 @@ Common optional inputs:
 ```
 
 For reproducible CI, keep `arcade-agent-version` pinned to a released package
-version such as `"0.6.0"`. Avoid `latest` in shared CI because a new package <!-- x-release-please-version -->
+version such as `"0.7.0"`. Avoid `latest` in shared CI because a new package <!-- x-release-please-version -->
 release can change analyzer behavior without a workflow review.
 
 Maintainers: see [the release process](docs/releasing.md) for minor-version
@@ -517,7 +530,7 @@ arcade-agent ports and extends the capabilities of the original [ARCADE](https:/
 | Balanced architecture score | Done | Derived reporting score combining core metrics, principle signals, and smell burden |
 | Component-match comparison | Done | Hungarian algorithm on Jaccard similarity (the published a2a, based on transform operations, is not implemented) |
 | Multi-language parsing | Done | Java, Python, C/C++, TypeScript/JavaScript, Go (full); Kotlin, Rust (structural); polyglot merge+relink via `languages=[...]` / `language="multi"` (cross-language edges within the JVM family only) |
-| 5 export formats | Done | HTML, DOT, JSON, RSF, Mermaid |
+| 6 export formats | Done | HTML, DOT, JSON, RSF, Mermaid, SARIF |
 | LLM concern extraction | Done | Claude CLI for semantic BCO/SPF detection |
 | MCP server | Done | Expose tools to AI agents via Model Context Protocol with session store |
 | Token-budget truncation | Done | Progressive output reduction to fit agent context windows |

@@ -634,3 +634,21 @@ def test_build_comment_shows_score_drivers_when_available():
     assert "### 🎯 Score Drivers" in comment
     assert "Top Risk Driver" in comment
     assert "HubBalance" in comment
+
+
+def test_analyzer_version_warning_in_comment_and_summary(tmp_path: Path) -> None:
+    baseline = _snapshot("old", "Core", 1, 2)
+    current = _snapshot("new", "Core", 1, 2)
+    warning = "Analyzer versions differ"
+    assert warning not in build_comment(current, baseline)
+    current["analyzer_version"] = "0.4.3"
+    assert warning not in build_comment(current, None)
+    assert "Analyzer version missing" in build_comment(current, baseline)
+    assert "Analyzer version missing" in build_comment(baseline, current)
+    baseline["analyzer_version"] = "0.3.0"
+    assert warning in build_comment(current, baseline)
+    summary = tmp_path / "summary.md"
+    _write_step_summary(summary, build_report_payload(current, baseline))
+    assert warning in summary.read_text()
+    baseline["analyzer_version"] = "0.4.3"
+    assert warning not in build_comment(current, baseline)

@@ -27,6 +27,10 @@
         },
         {
           "type": "generic",
+          "path": ".github/workflows/architecture-analysis-reusable.yml"
+        },
+        {
+          "type": "generic",
           "path": "CITATION.cff"
         },
         {

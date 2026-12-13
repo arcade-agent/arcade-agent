@@ -3,6 +3,7 @@
 import asyncio
 import itertools
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -523,3 +524,85 @@ def test_mcp_returns_spec_errors_as_data(tmp_path: Path) -> None:
     )
     blocks = content[0] if isinstance(content, tuple) else content
     assert "No architecture spec" in json.loads(blocks[0].text)["error"]
+
+
+def test_audit_helper_appends_utf8_jsonl_and_creates_parent_directories(tmp_path: Path) -> None:
+    log_path = tmp_path / "nested" / "audit" / "events.jsonl"
+
+    guard._append_audit_event(log_path, {"sequence": 1, "note": "first"})
+    guard._append_audit_event(log_path, {"sequence": 2, "note": "second ✓"})
+
+    events = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+    assert events == [
+        {"sequence": 1, "note": "first"},
+        {"sequence": 2, "note": "second ✓"},
+    ]
+
+
+def test_guard_tools_append_minimal_audit_events(
+    project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    log_path = tmp_path / "audit" / "events.jsonl"
+    monkeypatch.setenv(guard.AUDIT_LOG_ENV, str(log_path))
+
+    checked = guard.check_architecture(str(project), language="python", use_cache=False)
+    previewed = guard.preview_impact("api", "store", str(project))
+    proposed = guard.propose_placement("an HTTP endpoint that lists orders", str(project))
+    (project / "app/api/orders_api.py").write_text(SHORTCUT_API)
+    remediated = guard.remediate(str(project), language="python")
+
+    events = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+    assert [event["tool"] for event in events] == [
+        "check_architecture", "preview_impact", "propose_placement", "remediate",
+    ]
+    assert len(events) == 4
+    for event in events:
+        assert set(event) == {"timestamp", "tool", "verdict", "allowed", "summary"}
+        timestamp = datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
+        assert timestamp.tzinfo is not None
+        assert timestamp.utcoffset().total_seconds() == 0
+        assert isinstance(event["summary"], dict)
+        assert all(isinstance(value, int) for value in event["summary"].values())
+
+    check_event, preview_event, propose_event, remediate_event = events
+    assert check_event["verdict"] == checked["verdict"]
+    assert check_event["allowed"] is (checked["verdict"] != "FAIL")
+    assert check_event["summary"]["violation_count"] == len(checked["violations"])
+    assert preview_event["allowed"] is False
+    assert preview_event["summary"]["problem_count"] == len(previewed["problems"])
+    assert propose_event["allowed"] is None
+    assert propose_event["summary"]["may_depend_on_count"] == len(proposed["may_depend_on"])
+    assert remediate_event["verdict"] == remediated["verdict"]
+    assert remediate_event["summary"]["action_count"] == len(remediated["actions"])
+
+
+def test_audit_logging_has_no_filesystem_side_effect_when_disabled(
+    project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(guard.AUDIT_LOG_ENV, raising=False)
+
+    guard.check_architecture(str(project), language="python", use_cache=False)
+    guard.preview_impact("api", "store", str(project))
+    guard.propose_placement("an HTTP endpoint that lists orders", str(project))
+    guard.remediate(str(project), language="python")
+
+    assert list(tmp_path.rglob("*.jsonl")) == []
+
+
+def test_guard_cli_audit_log_flag_and_init_without_flag(
+    project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(guard.AUDIT_LOG_ENV, raising=False)
+    log_path = tmp_path / "cli" / "audit.jsonl"
+
+    assert guard_main([
+        "preview", str(project), "--from", "api", "--to", "store",
+        "--audit-log", str(log_path), "--json",
+    ]) == 0
+    event = json.loads(log_path.read_text(encoding="utf-8").splitlines()[0])
+    assert event["tool"] == "preview_impact"
+    assert event["allowed"] is False
+
+    new_project = tmp_path / "new-project"
+    new_project.mkdir()
+    assert guard_main(["init", str(new_project), "--template", "layered"]) == 0

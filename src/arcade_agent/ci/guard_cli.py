@@ -9,11 +9,14 @@ Usage:
     arcade-guard remediate .
 
 Every sub-command accepts ``--json`` to print the raw tool result instead of
-the human-readable summary. ``check`` exits 1 on FAIL unless ``--fail-on never``.
+the human-readable summary. ``propose``, ``preview``, ``check`` and ``remediate``
+accept ``--audit-log`` to append JSONL events. ``check`` exits 1 on FAIL unless
+``--fail-on never``.
 """
 
 import argparse
 import json
+import os
 import sys
 from typing import Any
 
@@ -93,22 +96,31 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--template", choices=list(guard.SPEC_TEMPLATES), default="layered")
     sp.add_argument("--force", action="store_true", help="Overwrite an existing spec")
 
+    audit_log_help = "Append guard decisions as JSONL to this path"
+
     sp = add("propose", "Where should new code live, and what may it use?")
     sp.add_argument("--intent", required=True, help="What you are about to add")
+    sp.add_argument("--audit-log", default=None, help=audit_log_help)
 
     sp = add("preview", "Would a component dependency be allowed?")
+    sp.add_argument("--audit-log", default=None, help=audit_log_help)
     sp.add_argument("--from", dest="frm", required=True, help="Depending component")
     sp.add_argument("--to", required=True, help="Depended-on component")
 
     sp = add("check", "Conformance verdict; exits 1 on FAIL (gate)")
+    sp.add_argument("--audit-log", default=None, help=audit_log_help)
     sp.add_argument("--language", default=None, help="Language (auto-detect if omitted)")
     sp.add_argument("--fail-on", choices=["error", "never"], default="error")
     sp.add_argument("--no-cache", action="store_true", help="Ignore the parse cache")
 
     sp = add("remediate", "Ranked fixes to restore conformance")
+    sp.add_argument("--audit-log", default=None, help=audit_log_help)
     sp.add_argument("--language", default=None)
 
     args = parser.parse_args(argv)
+    audit_log = getattr(args, "audit_log", None)
+    if audit_log is not None:
+        os.environ[guard.AUDIT_LOG_ENV] = audit_log
     try:
         if args.cmd == "init":
             result = guard.init_spec(args.source, args.template, overwrite=args.force)
