@@ -1,6 +1,6 @@
 {
   "algorithm": "pkg",
-  "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (13 entities reassigned).",
+  "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (14 entities reassigned).",
   "metadata": {
     "analysis_profile": "arcade-self-dogfood-v1"
   },
@@ -43,6 +43,11 @@
         "arcade_agent.algorithms.coupling.compute_two_way_pair_ratio",
         "arcade_agent.algorithms.coupling.graph_quality_context",
         "arcade_agent.algorithms.cycles.detect_dependency_cycles",
+        "arcade_agent.algorithms.l2_eligibility.is_l2_mandatory",
+        "arcade_agent.algorithms.l2_rollup.L2Rollup",
+        "arcade_agent.algorithms.l2_rollup.ModuleScore",
+        "arcade_agent.algorithms.l2_rollup.compute_composite_score",
+        "arcade_agent.algorithms.l2_rollup.compute_l2_rollup",
         "arcade_agent.algorithms.limbo.limbo",
         "arcade_agent.algorithms.llm.LLMUnavailableError",
         "arcade_agent.algorithms.llm.ask_claude",
@@ -149,6 +154,7 @@
       "responsibility": "Entities in parsers",
       "entities": [
         "arcade_agent.algorithms.conformance.component_edges",
+        "arcade_agent.algorithms.l2_eligibility.is_l2_eligible",
         "arcade_agent.models.graph",
         "arcade_agent.parsers.base.LanguageParser",
         "arcade_agent.parsers.base.detect_language",
@@ -257,19 +263,19 @@
     }
   ],
   "metrics": {
-    "RCI": 0.5521,
-    "TurboMQ": 5.0502,
-    "BasicMQ": 0.4591,
-    "IntraConnectivity": 0.1081,
-    "InterConnectivity": 0.0297,
+    "RCI": 0.5559,
+    "TurboMQ": 5.0582,
+    "BasicMQ": 0.4598,
+    "IntraConnectivity": 0.1078,
+    "InterConnectivity": 0.0294,
     "TwoWayPairRatio": 0.0,
-    "DependencyHealth": 0.9837,
-    "ComponentBalance": 0.4338,
+    "DependencyHealth": 0.9838,
+    "ComponentBalance": 0.4239,
     "HubBalance": 0.3,
     "BoundaryClarity": 0.9182,
     "DependencyDistribution": 0.6409,
     "SmellDiscipline": 0.9182,
-    "PrincipleAlignmentScore": 0.8237,
-    "BalancedArchitectureScore": 0.6719
+    "PrincipleAlignmentScore": 0.8228,
+    "BalancedArchitectureScore": 0.6724
   }
 }
