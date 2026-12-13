@@ -6,6 +6,8 @@ independently, so a name that was safe in one diagram broke another, and ids
 minted one way did not match edges minted the other way.
 """
 
+import pytest
+
 from arcade_agent.algorithms.architecture import Architecture, Component
 from arcade_agent.exporters.html import build_snapshot_mermaid
 from arcade_agent.exporters.mermaid import (
@@ -122,3 +124,19 @@ class TestDriftReportDiagram:
         inside = report.split("```mermaid", 1)[1].split("```", 1)[0]
         assert mermaid_node_id("auth.core-v2") in inside
         assert "auth.core-v2[" not in inside
+
+
+@pytest.mark.parametrize("direction", ["TD", "tb", "lr", "RL", "BT"])
+def test_diagram_direction_only_changes_header(direction: str) -> None:
+    architecture = _architecture("Core", "Services")
+    graph = DependencyGraph()
+    default = build_mermaid_diagram(architecture, graph)
+    assert default.startswith("graph TD\n")
+    assert build_mermaid_diagram(architecture, graph, direction=direction) == default.replace(
+        "graph TD", f"graph {direction.upper()}", 1
+    )
+
+
+def test_rejects_invalid_diagram_direction() -> None:
+    with pytest.raises(ValueError, match="direction"):
+        build_mermaid_diagram(_architecture("Core"), DependencyGraph(), direction="LR\nA --> B")
