@@ -17,6 +17,7 @@ from typing import Any
 from arcade_agent.algorithms.architecture import Architecture
 from arcade_agent.algorithms.coupling import compute_balanced_scores, graph_quality_context
 from arcade_agent.algorithms.metrics import MetricResult
+from arcade_agent.algorithms.provenance import classify_structural_changes
 from arcade_agent.algorithms.smells import SmellInstance
 from arcade_agent.ci.compare_baseline import _graph_quality_warning_lines
 from arcade_agent.ci.graph_filter import (
@@ -28,7 +29,7 @@ from arcade_agent.exporters.changelog_md import render_changelog_markdown
 from arcade_agent.exporters.mermaid import mermaid_label_text, mermaid_node_id
 from arcade_agent.parsers.graph import DependencyGraph
 from arcade_agent.serialization import load_architecture, save_architecture
-from arcade_agent.tools.changelog_architecture import changelog_architecture
+from arcade_agent.tools.changelog_architecture import _smell_key, changelog_architecture
 from arcade_agent.tools.compare import compare
 from arcade_agent.tools.compute_metrics import compute_metrics
 from arcade_agent.tools.detect_smells import detect_smells
@@ -314,6 +315,21 @@ def _delta(val: int | float) -> str:
     return f"+{val}" if val >= 0 else str(val)
 
 
+def _baseline_smell_keys(
+    baseline: Architecture, current: Architecture
+) -> set[tuple[str, tuple[str, ...]]] | None:
+    """Match the changelog's identity rules without rescoring old code on today's graph."""
+    stored = baseline.metadata.get("scoring_smells")
+    if not isinstance(stored, list):
+        return None
+    if not stored:
+        return set()
+    renames = dict(classify_structural_changes(baseline, current).rename_map)
+    return {
+        (kind, tuple(sorted(renames.get(name, name) for name in names))) for kind, names in stored
+    }
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description="Detect architecture drift against a stored baseline."
@@ -337,6 +353,11 @@ def main(argv: list[str] | None = None) -> None:
         "--update-baseline",
         action="store_true",
         help="Overwrite the baseline with the current architecture",
+    )
+    parser.add_argument(
+        "--fail-on-smell-regression",
+        action="store_true",
+        help="Exit 1 after the report if the baseline comparison finds new scoring smells",
     )
     parser.add_argument(
         "--filter-non-architectural-helpers",
@@ -391,8 +412,10 @@ def main(argv: list[str] | None = None) -> None:
     )
     metrics = metrics + derived_metrics
 
-    # 5. Update baseline if requested (persist metrics for future deltas)
+    # 5. Persist identities as well as metrics. An empty list is a known clean baseline.
+    scoring_smells = {_smell_key(s) for s in smells if s.scoring_eligible is not False}
     if args.update_baseline:
+        current.metadata["scoring_smells"] = sorted(scoring_smells)
         metric_map = {m.name: m.value for m in metrics}
         save_architecture(current, baseline_path, metrics=metric_map)
         print(f"Baseline updated: {baseline_path}", file=sys.stderr)
@@ -409,6 +432,22 @@ def main(argv: list[str] | None = None) -> None:
         baseline_note,
     )
     print(report)
+
+    if args.fail_on_smell_regression:
+        previous = (
+            _baseline_smell_keys(baseline, current)
+            if baseline is not None and drift is not None
+            else None
+        )
+        if previous is None:
+            print(
+                "Smell regression check skipped. Run --update-baseline with the same profile "
+                "on the base revision to record scoring smells.",
+                file=sys.stderr,
+            )
+        elif new_smells := scoring_smells - previous:
+            print(f"New scoring smells: {len(new_smells)}", file=sys.stderr)
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":
