@@ -1,6 +1,7 @@
 """Tests for configuration-aware TypeScript module resolution."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -25,6 +26,20 @@ def _resolver(tmp_path, paths):
         key = name.removesuffix(".ts")
         modules[name] = key.replace("/", ".")
     return TypeScriptModuleResolver(tmp_path, modules, files)
+
+
+def test_utf8_bom_package_manifests_resolve_workspace_exports(tmp_path: Path) -> None:
+    (tmp_path / "package.json").write_text('{"workspaces":["packages/*"]}', encoding="utf-8-sig")
+    (tmp_path / "packages/a").mkdir(parents=True)
+    (tmp_path / "packages/a/package.json").write_text(
+        '{"name":"a","exports":"./source.ts"}', encoding="utf-8-sig"
+    )
+    resolver = _resolver(tmp_path, ["use.ts", "packages/a/source.ts"])
+
+    assert resolver.resolve("a", tmp_path / "use.ts") == ResolvedLocal(
+        "packages.a.source", "workspace"
+    )
+    assert resolver.configuration_errors == ()
 
 
 def test_solution_references_use_only_the_config_containing_the_source(tmp_path):
@@ -440,10 +455,11 @@ def test_existing_non_script_file_is_external_but_missing_module_is_not(tmp_path
                       UnresolvedLocal)
 
 
-def test_tsconfig_with_utf8_bom_keeps_its_aliases(tmp_path):
+def test_jsonc_tsconfig_with_utf8_bom_keeps_its_aliases(tmp_path: Path) -> None:
     resolver = _resolver(tmp_path, ["use.ts", "model.ts"])
     (tmp_path / "tsconfig.json").write_bytes(
-        b'\xef\xbb\xbf{"compilerOptions":{"paths":{"@model":["model.ts"]}}}'
+        b"\xef\xbb\xbf{\n  // Local alias\n"
+        b'  "compilerOptions": {"paths": {"@model": ["model.ts",]}},\n}'
     )
     assert resolver.resolve("@model", tmp_path / "use.ts") == ResolvedLocal(
         "model", "tsconfig_paths"
