@@ -485,7 +485,19 @@ arcade-arch-diff --source /path/to/project --language java --update-baseline
 
 # Compare against existing baseline
 arcade-arch-diff --source /path/to/project --language java
+
+# Fail CI on new scoring smells after printing the report
+arcade-arch-diff --source /path/to/project --language java --fail-on-smell-regression
 ```
+
+By default, drift is informational. With `--fail-on-smell-regression`, a new
+scoring-eligible smell exits with status 1. Existing smells and non-scoring
+candidates still appear in the report and do not fail the check. Smells are
+matched by type and affected components, including recognized component renames.
+
+Run `--update-baseline` on the base revision with the same analysis profile
+before enabling the check. A missing baseline, an older one without smell
+history, or a profile mismatch skips the check with a warning and exits 0.
 
 ### PR Comment Format
 

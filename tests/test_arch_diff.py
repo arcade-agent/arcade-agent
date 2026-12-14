@@ -1,5 +1,7 @@
 """Tests for the arch_diff script."""
 
+from pathlib import Path
+
 import pytest
 
 from arcade_agent.models.architecture import Architecture, Component
@@ -385,6 +387,95 @@ def test_arch_diff_exits_zero_even_when_drift_is_detected(tmp_path):
         cwd=repo,
     )
     assert second.returncode == 0, second.stderr.decode()
+
+
+@pytest.fixture
+def diff_args(tmp_path: Path) -> list[str]:
+    source = tmp_path / "project"
+    for package in ("alpha", "beta"):
+        (source / package).mkdir(parents=True)
+        (source / package / "__init__.py").write_text("")
+    (source / "alpha/a.py").write_text("class A:\n    pass\n")
+    (source / "beta/b.py").write_text(
+        "from alpha.a import A\nclass B:\n    def create(self):\n        return A()\n"
+    )
+    baseline = tmp_path / "base.json"
+    return ["--source", str(source), "--language", "python", "--baseline", str(baseline)]
+
+
+def test_smell_gate_reports_new_cycle_before_failing(
+    diff_args: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main([*diff_args, "--update-baseline"])
+    assert "Dependency Cycle" not in capsys.readouterr().out
+    gated = [*diff_args, "--fail-on-smell-regression"]
+    main(gated)
+    assert not capsys.readouterr().err
+
+    (tmp_path / "project/alpha/a.py").write_text(
+        "from beta.b import B\nclass A:\n    def create(self):\n        return B()\n"
+    )
+    main(diff_args)  # Still informational by default.
+    assert "Dependency Cycle" in capsys.readouterr().out
+
+    with pytest.raises(SystemExit) as exc:
+        main(gated)
+    assert exc.value.code == 1
+    report = capsys.readouterr().out
+    assert "Dependency Cycle" in report
+    assert report.rstrip().endswith("<!-- arcade-agent-drift-report -->")
+
+
+def test_smell_gate_checks_identity_and_eligibility(
+    diff_args: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cycle = SmellInstance(SmellType.DEPENDENCY_CYCLE, "low", ["Alpha", "Beta"])
+    smells = [cycle]
+    monkeypatch.setattr("arcade_agent.ci.arch_diff.detect_smells", lambda *_: smells)
+    main([*diff_args, "--update-baseline"])
+
+    gated = [*diff_args, "--fail-on-smell-regression"]
+    cycle.affected_components.reverse()
+    smells.append(
+        SmellInstance(SmellType.CONCERN_OVERLOAD, "low", ["Alpha"], scoring_eligible=False)
+    )
+    main(gated)
+
+    # The same entities under an older component name still represent the same cycle.
+    path = tmp_path / "base.json"
+    baseline, metrics = load_architecture(path)
+    next(c for c in baseline.components if c.name == "Alpha").name = "Old"
+    baseline.metadata["scoring_smells"][0][1] = ["Beta", "Old"]
+    save_architecture(baseline, path, metrics)
+    main(gated)
+
+    # One cycle replaces another. Counting findings would miss this regression.
+    cycle.affected_components = ["Alpha", "Gamma"]
+    with pytest.raises(SystemExit) as exc:
+        main(gated)
+    assert exc.value.code == 1
+
+
+def test_smell_gate_skips_missing_or_incompatible_history(
+    diff_args: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    gated = [*diff_args, "--fail-on-smell-regression"]
+    main(gated)
+    assert "--update-baseline" in capsys.readouterr().err
+
+    main([*diff_args, "--update-baseline"])
+    path = tmp_path / "base.json"
+    baseline, metrics = load_architecture(path)
+    baseline.metadata.pop("scoring_smells")
+    save_architecture(baseline, path, metrics)
+    capsys.readouterr()
+    main(gated)
+    assert "--update-baseline" in capsys.readouterr().err
+
+    main([*diff_args, "--update-baseline", "--filter-non-architectural-helpers"])
+    capsys.readouterr()
+    main(gated)
+    assert "--update-baseline" in capsys.readouterr().err
 
 
 def test_main_filtered_baseline_records_analysis_profile(tmp_path):
