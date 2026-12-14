@@ -125,6 +125,8 @@
       "responsibility": "Entities in exporters",
       "entities": [
         "arcade_agent.exporters.changelog_md.render_changelog_markdown",
+        "arcade_agent.exporters.csv.export_components_csv",
+        "arcade_agent.exporters.csv.export_smells_csv",
         "arcade_agent.exporters.dot.export_dot",
         "arcade_agent.exporters.html.build_snapshot_mermaid",
         "arcade_agent.exporters.html.export_comparison_html",
@@ -147,6 +149,13 @@
       "entities": [
         "arcade_agent.incremental.ExtractCache",
         "arcade_agent.incremental.file_key"
+      ]
+    },
+    {
+      "name": "Models",
+      "responsibility": "Entities in models",
+      "entities": [
+        "arcade_agent.models.modules.classify_module_role"
       ]
     },
     {
@@ -218,6 +227,8 @@
       "name": "Source",
       "responsibility": "Entities in source",
       "entities": [
+        "arcade_agent.source.detectors.maven.MavenModule",
+        "arcade_agent.source.detectors.maven.detect_maven_modules",
         "arcade_agent.source.filtering.exclusion_cache_namespace",
         "arcade_agent.source.filtering.is_excluded_source_path",
         "arcade_agent.source.filtering.normalize_exclude_dirs",
@@ -263,19 +274,19 @@
     }
   ],
   "metrics": {
-    "RCI": 0.5559,
-    "TurboMQ": 5.0582,
-    "BasicMQ": 0.4598,
-    "IntraConnectivity": 0.1078,
-    "InterConnectivity": 0.0294,
+    "RCI": 0.5495,
+    "TurboMQ": 5.044,
+    "BasicMQ": 0.4203,
+    "IntraConnectivity": 0.0961,
+    "InterConnectivity": 0.0295,
     "TwoWayPairRatio": 0.0,
     "DependencyHealth": 0.9838,
-    "ComponentBalance": 0.4239,
-    "HubBalance": 0.3,
-    "BoundaryClarity": 0.9182,
-    "DependencyDistribution": 0.6409,
-    "SmellDiscipline": 0.9182,
-    "PrincipleAlignmentScore": 0.8228,
-    "BalancedArchitectureScore": 0.6724
+    "ComponentBalance": 0.4021,
+    "HubBalance": 0.3636,
+    "BoundaryClarity": 0.9318,
+    "DependencyDistribution": 0.6111,
+    "SmellDiscipline": 0.925,
+    "PrincipleAlignmentScore": 0.8268,
+    "BalancedArchitectureScore": 0.6609
   }
 }
