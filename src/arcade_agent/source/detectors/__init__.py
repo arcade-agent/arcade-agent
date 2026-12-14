@@ -1,0 +1,1 @@
+"""Source layout detectors."""
