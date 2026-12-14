@@ -1,0 +1,75 @@
+name: Bug report
+description: Report a parser, metric, or tool result that looks wrong
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. A small example that shows the problem
+        helps more than a long description, so please trim it down to
+        the smallest files that still trigger the bug.
+  - type: input
+    id: version
+    attributes:
+      label: arcade-agent version
+      description: The version you installed, or the commit if you run from source.
+      placeholder: "0.0.0"
+    validations:
+      required: true
+  - type: input
+    id: python-version
+    attributes:
+      label: Python version
+      placeholder: "3.12"
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Target language
+      description: The language of the code being analysed.
+      options:
+        - Java
+        - Python
+        - C/C++
+        - TypeScript/JavaScript
+        - Go
+        - Kotlin
+        - Rust
+        - Not language specific
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command or MCP tool
+      description: The CLI command, Python function, or MCP tool you called.
+      placeholder: "ingest, detect_smells, arcade-guard, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Steps, plus the smallest code sample or file layout that shows the bug.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: What happened instead. Paste the full error or wrong output if there is one.
+      render: shell
+    validations:
+      required: true
