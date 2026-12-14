@@ -2,7 +2,21 @@
   "algorithm": "pkg",
   "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (14 entities reassigned).",
   "metadata": {
-    "analysis_profile": "arcade-self-dogfood-v1"
+    "analysis_profile": "arcade-self-dogfood-v1",
+    "scoring_smells": [
+      [
+        "Concern Overload",
+        [
+          "Tools"
+        ]
+      ],
+      [
+        "Link/Upstream Overload",
+        [
+          "Parsers"
+        ]
+      ]
+    ]
   },
   "components": [
     {
@@ -227,8 +241,19 @@
       "name": "Source",
       "responsibility": "Entities in source",
       "entities": [
+        "arcade_agent.source.detectors.c_build.detect_build_subdirectories",
+        "arcade_agent.source.detectors.cargo.CargoModule",
+        "arcade_agent.source.detectors.cargo.detect_cargo_modules",
+        "arcade_agent.source.detectors.go_mod.GoModule",
+        "arcade_agent.source.detectors.go_mod.detect_go_modules",
+        "arcade_agent.source.detectors.gradle.GradleModule",
+        "arcade_agent.source.detectors.gradle.detect_gradle_modules",
+        "arcade_agent.source.detectors.js_workspace.JsPackage",
+        "arcade_agent.source.detectors.js_workspace.detect_js_packages",
         "arcade_agent.source.detectors.maven.MavenModule",
         "arcade_agent.source.detectors.maven.detect_maven_modules",
+        "arcade_agent.source.detectors.python_pkg.PythonPackage",
+        "arcade_agent.source.detectors.python_pkg.detect_python_packages",
         "arcade_agent.source.filtering.exclusion_cache_namespace",
         "arcade_agent.source.filtering.is_excluded_source_path",
         "arcade_agent.source.filtering.normalize_exclude_dirs",
@@ -274,19 +299,19 @@
     }
   ],
   "metrics": {
-    "RCI": 0.5495,
-    "TurboMQ": 5.044,
-    "BasicMQ": 0.4203,
-    "IntraConnectivity": 0.0961,
-    "InterConnectivity": 0.0295,
+    "RCI": 0.5556,
+    "TurboMQ": 5.1413,
+    "BasicMQ": 0.4284,
+    "IntraConnectivity": 0.0927,
+    "InterConnectivity": 0.0271,
     "TwoWayPairRatio": 0.0,
-    "DependencyHealth": 0.9838,
-    "ComponentBalance": 0.4021,
+    "DependencyHealth": 0.9851,
+    "ComponentBalance": 0.4159,
     "HubBalance": 0.3636,
     "BoundaryClarity": 0.9318,
     "DependencyDistribution": 0.6111,
     "SmellDiscipline": 0.925,
-    "PrincipleAlignmentScore": 0.8268,
-    "BalancedArchitectureScore": 0.6609
+    "PrincipleAlignmentScore": 0.8284,
+    "BalancedArchitectureScore": 0.6651
   }
 }
