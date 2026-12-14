@@ -1,0 +1,41 @@
+name: Feature request
+description: Suggest a new parser, metric, smell, exporter, or tool improvement
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: What should arcade-agent do instead? A small example of the input and the result you want helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Parser or language support
+        - Metrics
+        - Smell detection
+        - Exporters or reports
+        - MCP tools
+        - CLI
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other ways you tried or thought about, and why they fall short.
+    validations:
+      required: false
