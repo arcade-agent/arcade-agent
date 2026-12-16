@@ -345,6 +345,20 @@ def test_merge_deduplicates_equal_dependency_resolution_summaries():
     assert [graph_to_dict(graph) for graph in (left, right)] == before
 
 
+@pytest.mark.parametrize("languages", [["java", "kotlin"], ["java", "kotlin", "python"]])
+def test_jvm_links_stay_within_their_family(fixtures_dir: Path, languages: list[str]) -> None:
+    pytest.importorskip("tree_sitter_kotlin")
+    root = fixtures_dir / "jvm_polyglot"
+    graph = parse(str(root), languages=languages, use_cache=False)
+
+    edges = set(graph.to_edge_tuples())
+    assert ("impl.TextReport", "api.Report", "implements") in edges
+    assert ("app.Runner", "impl.TextReport", "import") in edges
+    if "python" in languages:
+        assert "impl.TextReport" in graph.entities["preview.Preview"].imports
+        assert _cross_family_edges(graph) == []
+
+
 def test_polyglot_fixture_has_no_fabricated_cross_language_edges(fixtures_dir: Path):
     """End-to-end reproduction of the review's Python+Java fabrication."""
     root = fixtures_dir / "python_java_mixed"
