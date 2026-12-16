@@ -85,6 +85,7 @@
         "arcade_agent.algorithms.similarity.unbiased_ellenberg",
         "arcade_agent.algorithms.smells.SmellInstance",
         "arcade_agent.algorithms.smells.SmellType",
+        "arcade_agent.algorithms.smells.attribute_smell_files",
         "arcade_agent.algorithms.traversal.adjacency_with_relations",
         "arcade_agent.algorithms.traversal.walk_cone",
         "arcade_agent.exporters.html.AlgorithmResult",
@@ -299,19 +300,19 @@
     }
   ],
   "metrics": {
-    "RCI": 0.5556,
-    "TurboMQ": 5.1413,
+    "RCI": 0.5565,
+    "TurboMQ": 5.1408,
     "BasicMQ": 0.4284,
     "IntraConnectivity": 0.0927,
     "InterConnectivity": 0.0271,
     "TwoWayPairRatio": 0.0,
     "DependencyHealth": 0.9851,
-    "ComponentBalance": 0.4159,
+    "ComponentBalance": 0.4143,
     "HubBalance": 0.3636,
     "BoundaryClarity": 0.9318,
     "DependencyDistribution": 0.6111,
     "SmellDiscipline": 0.925,
-    "PrincipleAlignmentScore": 0.8284,
-    "BalancedArchitectureScore": 0.6651
+    "PrincipleAlignmentScore": 0.8282,
+    "BalancedArchitectureScore": 0.6652
   }
 }
