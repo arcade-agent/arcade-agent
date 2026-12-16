@@ -203,3 +203,42 @@ def test_detect_unused_components_returns_architecture_order():
     )
 
     assert detect_unused_components(arch, graph) == ["Zeta", "Alpha"]
+
+
+def test_attribute_smell_files_cycle_edges_only():
+    """Cycle smells attribute only files on cross-component cycle edges."""
+    from arcade_agent.algorithms.smells import SmellInstance, attribute_smell_files
+
+    entities = {
+        fqn: Entity(
+            fqn=fqn, name=fqn, package=pkg,
+            file_path=f"{fqn}.java", kind="class", language="java",
+        )
+        for fqn, pkg in [("A", "p1"), ("A2", "p1"), ("B", "p2")]
+    }
+    graph = DependencyGraph(
+        entities=entities,
+        edges=[
+            Edge(source="A", target="B", relation="import"),
+            Edge(source="B", target="A", relation="import"),
+        ],
+    )
+    arch = Architecture(
+        components=[
+            Component(name="CompA", responsibility="A", entities=["A", "A2"]),
+            Component(name="CompB", responsibility="B", entities=["B"]),
+        ],
+        algorithm="test",
+    )
+    cycle = SmellInstance(
+        smell_type=SmellType.DEPENDENCY_CYCLE,
+        severity="medium",
+        affected_components=["CompA", "CompB"],
+    )
+
+    attributed = attribute_smell_files([cycle], arch, graph)
+
+    assert sorted(attributed) == ["A.java", "B.java"]
+    assert "A2.java" not in attributed
+    assert attributed["A.java"] == [cycle]
+    assert cycle.affected_files == []
