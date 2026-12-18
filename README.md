@@ -2,6 +2,8 @@
 
 # arcade-agent
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-arcade-agent-arcade-agent-460ec566/badge.svg)](https://www.tensorblock.co/mcp/servers/github-arcade-agent-arcade-agent-460ec566)
+
 [![CI](https://github.com/arcade-agent/arcade-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/arcade-agent/arcade-agent/actions/workflows/ci.yml)
 [![PyPI version](https://img.shields.io/pypi/v/arcade-agent)](https://pypi.org/project/arcade-agent/)
 [![Python versions](https://img.shields.io/pypi/pyversions/arcade-agent)](https://pypi.org/project/arcade-agent/)
