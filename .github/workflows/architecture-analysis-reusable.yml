@@ -9,10 +9,10 @@ on:
         type: string
         default: "3.12"
       arcade-agent-version:
-        description: Released arcade-agent package version to install, or "source" to install the checked-out repository (self-dogfooding).
+        description: Released arcade-agent package version to install ("latest" for newest PyPI release, an exact version like "0.7.0", or "source" for self-dogfooding).
         required: false
         type: string
-        default: "0.7.0" # x-release-please-version
+        default: "latest"
       install-extras:
         description: Extras string appended to the arcade-agent package install.
         required: false

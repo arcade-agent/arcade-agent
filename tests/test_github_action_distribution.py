@@ -1,5 +1,6 @@
 """Regression tests for distributable GitHub Actions integration."""
 
+import json
 import tomllib
 from pathlib import Path
 
@@ -31,13 +32,13 @@ def _github_script_sources(text: str) -> list[str]:
 
 def test_reusable_workflow_installs_released_package_not_tooling_checkout():
     workflow = (ROOT / ".github/workflows/architecture-analysis-reusable.yml").read_text()
-    version = _package_version()
     expected_install_spec = (
         'python -m pip install "arcade-agent${INSTALL_EXTRAS}==${ARCADE_AGENT_VERSION}"'
     )
 
     assert "arcade-agent-version" in workflow
-    assert f'default: "{version}"' in workflow
+    assert 'default: "latest"' in workflow
+    assert "x-release-please-version" not in workflow
     assert 'if [ "${ARCADE_AGENT_VERSION}" = "latest" ]; then' in workflow
     assert 'python -m pip install "arcade-agent${INSTALL_EXTRAS}"' in workflow
     assert "tooling-repo" not in workflow
@@ -183,3 +184,15 @@ def test_reusable_workflow_shell_steps_use_env_and_arrays_for_inputs():
     assert 'LANGUAGE_ARGS="--language ${{ inputs.language }}"' not in workflow
     assert 'REPO_NAME_ARGS="--repo-name ${{ inputs.repo-name }}"' not in workflow
     assert '--algorithm "${{ inputs.primary-algorithm }}"' not in workflow
+
+
+def test_release_please_config_excludes_github_workflows():
+    # GITHUB_TOKEN lacks `workflows: write`, so tracking `.github/workflows/*`
+    # in release-please extra-files fails Git Trees API (`Error adding to tree`).
+    config = json.loads((ROOT / "release-please-config.json").read_text())
+    for pkg in config.get("packages", {}).values():
+        for extra in pkg.get("extra-files", []):
+            path = extra.get("path", "")
+            assert not path.startswith(".github/workflows/"), (
+                f"release-please cannot update workflow file {path} with GITHUB_TOKEN"
+            )
