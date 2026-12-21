@@ -1,5 +1,10 @@
 """Tests for coupling and metric algorithms."""
 
+from dataclasses import replace
+
+import pytest
+
+from arcade_agent.algorithms.architecture import Architecture, Component
 from arcade_agent.algorithms.coupling import (
     compute_all_metrics,
     compute_balanced_scores,
@@ -9,6 +14,7 @@ from arcade_agent.algorithms.coupling import (
     graph_quality_context,
 )
 from arcade_agent.algorithms.smells import SmellInstance
+from arcade_agent.parsers.graph import DependencyGraph, Edge, Entity
 
 
 def test_rci(sample_architecture, sample_graph):
@@ -58,6 +64,62 @@ def test_turbo_mq_and_basic_mq_are_not_identical(sample_architecture, sample_gra
 def test_all_metrics(sample_architecture, sample_graph):
     results = compute_all_metrics(sample_architecture, sample_graph)
     assert len(results) == 6
+
+
+def test_edgeless_graph_has_bounded_scores(
+    sample_architecture: Architecture, sample_graph: DependencyGraph
+) -> None:
+    """Check zero denominators with both one and two components.
+
+    Args:
+        sample_architecture: Original partition of the sample entities.
+        sample_graph: Graph whose edges are removed for this test.
+    """
+    graph = replace(sample_graph, edges=[])
+    single = Architecture(
+        components=[Component(name="All", responsibility="test", entities=list(graph.entities))]
+    )
+    for arch in (single, sample_architecture):
+        metrics = compute_all_metrics(arch, graph)
+        values = {metric.name: metric.value for metric in metrics}
+        assert values["RCI"] == values["BasicMQ"] == values["TurboMQ"] == 0.0
+
+        derived, signals, _ = compute_balanced_scores(arch, graph, [], metrics=metrics)
+        assert derived and all(0.0 <= metric.value <= 1.0 for metric in derived)
+        assert signals and all(0.0 <= value <= 1.0 for value in signals.values())
+
+
+@pytest.mark.parametrize("count", [2, 3])
+def test_mq_normalization_includes_isolated_components(count: int) -> None:
+    """Check that even a component with no incident edges contributes to the divisor.
+
+    Args:
+        count: Total number of components, including the isolated ones.
+    """
+    graph = DependencyGraph()
+    arch = Architecture()
+    for i in range(count):
+        package = f"pkg{i}"
+        names = [f"{package}.A", f"{package}.B"]
+        arch.components.append(Component(name=package, responsibility="test", entities=names))
+        graph.packages[package] = names
+        for fqn in names:
+            name = fqn.split(".")[-1]
+            graph.entities[fqn] = Entity(
+                fqn=fqn,
+                name=name,
+                package=package,
+                file_path=f"{package}/{name}.java",
+                kind="class",
+                language="java",
+            )
+    # Only the first component has an internal edge. Its factor is 1, all others 0.
+    graph.edges.append(Edge(source="pkg0.A", target="pkg0.B", relation="import"))
+    turbo = compute_turbo_mq(arch, graph)
+    basic = compute_basic_mq(arch, graph)
+
+    assert turbo.value == 1.0
+    assert basic.value == turbo.details["normalized"] == round(1 / count, 4)
 
 
 def test_metrics_visibly_qualify_incomplete_dependency_resolution(
