@@ -15,8 +15,15 @@ import pytest
 
 from arcade_agent.tools.parse import parse
 
-pytest.importorskip("tree_sitter_go")
-pytest.importorskip("tree_sitter_kotlin")
+# Grammars from the optional "languages" extra, by the language that needs them.
+_OPTIONAL_GRAMMARS = {
+    "typescript": ("tree_sitter_typescript",),
+    "go": ("tree_sitter_go",),
+    "kotlin": ("tree_sitter_kotlin",),
+    "rust": ("tree_sitter_rust",),
+    "c": ("tree_sitter_c", "tree_sitter_cpp"),
+    "multi": ("tree_sitter_kotlin",),
+}
 
 _PY_STORE = {"store/s.py": "class Store:\n    def all(self):\n        return 1\n"}
 _TS_STORE = {"store/s.ts": "export class Store { all() { return 1; } }\n"}
@@ -296,6 +303,8 @@ NOT_LINKED = {
 
 def _links(root: Path, language: str, files: dict[str, str]) -> set[tuple[str, str, str]]:
     """Edges that start in a file under ``api/`` and end in one under ``store/``."""
+    for grammar in _OPTIONAL_GRAMMARS.get(language, ()):
+        pytest.importorskip(grammar)
     for name, content in files.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
