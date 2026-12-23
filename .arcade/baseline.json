@@ -1,6 +1,6 @@
 {
   "algorithm": "pkg",
-  "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (14 entities reassigned).",
+  "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (16 entities reassigned).",
   "metadata": {
     "analysis_profile": "arcade-self-dogfood-v1",
     "scoring_smells": [
@@ -123,8 +123,6 @@
         "arcade_agent.ci.compare_baseline.build_comment",
         "arcade_agent.ci.compare_baseline.build_report_payload",
         "arcade_agent.ci.compare_baseline.main",
-        "arcade_agent.ci.guard_cli.main",
-        "arcade_agent.ci.log_analysis_summary.main",
         "arcade_agent.ci.run_self_analysis.main"
       ]
     },
@@ -132,7 +130,10 @@
       "name": "Display",
       "responsibility": "Entities in display",
       "entities": [
-        "arcade_agent.display.display_value"
+        "arcade_agent.ci.guard_cli.main",
+        "arcade_agent.ci.log_analysis_summary.main",
+        "arcade_agent.display.display_value",
+        "arcade_agent.display.use_utf8_output"
       ]
     },
     {
@@ -300,19 +301,19 @@
     }
   ],
   "metrics": {
-    "RCI": 0.5565,
-    "TurboMQ": 5.1408,
-    "BasicMQ": 0.4284,
-    "IntraConnectivity": 0.0927,
-    "InterConnectivity": 0.0271,
+    "RCI": 0.5544,
+    "TurboMQ": 5.5698,
+    "BasicMQ": 0.4642,
+    "IntraConnectivity": 0.1117,
+    "InterConnectivity": 0.0295,
     "TwoWayPairRatio": 0.0,
-    "DependencyHealth": 0.9851,
-    "ComponentBalance": 0.4143,
+    "DependencyHealth": 0.9838,
+    "ComponentBalance": 0.4247,
     "HubBalance": 0.3636,
     "BoundaryClarity": 0.9318,
     "DependencyDistribution": 0.6111,
     "SmellDiscipline": 0.925,
-    "PrincipleAlignmentScore": 0.8282,
-    "BalancedArchitectureScore": 0.6652
+    "PrincipleAlignmentScore": 0.8291,
+    "BalancedArchitectureScore": 0.6768
   }
 }
