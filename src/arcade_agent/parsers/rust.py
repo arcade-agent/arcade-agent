@@ -49,6 +49,10 @@ _TYPE_ITEMS = {
     "type_item": "type",
 }
 
+_VALUE_ITEMS = frozenset({
+    "const_item", "static_item", "macro_invocation", "expression_statement",
+})
+
 
 @dataclass(frozen=True)
 class _Import:
@@ -475,6 +479,8 @@ class RustParser(LanguageParser):
         entity_refs: dict[str, _References] = {}
         entity_imports: dict[str, list[_Import]] = {}
         entity_crates: dict[str, tuple[str, ...]] = {}
+        # "module.NAME" of a const or static -> the entity standing in for it
+        value_owner: dict[str, str] = {}
         pending_impls: list[_PendingImpl] = []
         pending_trait_bounds: list[
             tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...], list[_Import]]
@@ -550,6 +556,9 @@ class RustParser(LanguageParser):
 
                 imports = _extract_imports(current_container, self.exclude_tests)
                 direct_entities = 0
+                first_entity: str | None = None
+                item_references: list[_References] = []
+                value_names: list[str] = []
                 nested_containers: list[tuple[Node, tuple[str, ...], Path, bool]] = []
                 pending_attributes: list[Node] = []
 
@@ -587,6 +596,15 @@ class RustParser(LanguageParser):
                                 )
                         continue
 
+                    # Constants, statics and macro calls are not entities;
+                    # the module's first item stands in for what they use.
+                    if node.type in _VALUE_ITEMS:
+                        item_references.append(_references(node))
+                        value_name = node.child_by_field_name("name")
+                        if value_name is not None:
+                            value_names.append(_identifier(_get_text(value_name)))
+                        continue
+
                     if node.type in _TYPE_ITEMS:
                         name_node = node.child_by_field_name("name")
                         if name_node is None:
@@ -602,6 +620,7 @@ class RustParser(LanguageParser):
                             crate=crate,
                         )
                         direct_entities += 1
+                        first_entity = first_entity or owner
                         if node.type == "trait_item":
                             bounds = node.child_by_field_name("bounds")
                             if bounds is not None:
@@ -643,7 +662,7 @@ class RustParser(LanguageParser):
                     elif node.type == "function_item":
                         name_node = node.child_by_field_name("name")
                         if name_node is not None:
-                            add_entity(
+                            function = add_entity(
                                 name=_identifier(_get_text(name_node)),
                                 kind="function",
                                 module=current_module,
@@ -653,6 +672,7 @@ class RustParser(LanguageParser):
                                 crate=crate,
                             )
                             direct_entities += 1
+                            first_entity = first_entity or function
                     elif node.type == "impl_item":
                         type_node = node.child_by_field_name("type")
                         trait_node = node.child_by_field_name("trait")
@@ -696,6 +716,13 @@ class RustParser(LanguageParser):
                                 (body, child_module, current_dir / child_name, False)
                             )
 
+                if first_entity is not None:
+                    for item in item_references:
+                        entity_refs[first_entity].simple |= item.simple
+                        entity_refs[first_entity].qualified |= item.qualified
+                    for value in value_names:
+                        value_owner[".".join((*current_module, value))] = first_entity
+
                 container_stack.extend(reversed(nested_containers))
                 if current_is_file_root and direct_entities == 0:
                     module_name = ".".join(current_module)
@@ -711,6 +738,8 @@ class RustParser(LanguageParser):
                         crate=crate,
                         fqn_override=fqn,
                     )
+                    for value in value_names:
+                        value_owner[".".join((*current_module, value))] = fqn
 
         all_entities: dict[str, Entity] = {}
         all_packages: dict[str, list[str]] = {}
@@ -718,6 +747,7 @@ class RustParser(LanguageParser):
         all_entity_refs: dict[str, _References] = {}
         all_entity_imports: dict[str, list[_Import]] = {}
         all_entity_crates: dict[str, tuple[str, ...]] = {}
+        all_value_owner: dict[str, str] = {}
         all_pending_impls: list[_PendingImpl] = []
         all_pending_trait_bounds: list[
             tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...], list[_Import]]
@@ -744,6 +774,7 @@ class RustParser(LanguageParser):
             entity_refs = {}
             entity_imports = {}
             entity_crates = {}
+            value_owner = {}
             pending_impls = []
             pending_trait_bounds = []
             try:
@@ -776,6 +807,7 @@ class RustParser(LanguageParser):
             all_entity_refs.update(entity_refs)
             all_entity_imports.update(entity_imports)
             all_entity_crates.update(entity_crates)
+            all_value_owner.update(value_owner)
             all_pending_impls.extend(pending_impls)
             all_pending_trait_bounds.extend(pending_trait_bounds)
             for package, fqns in packages.items():
@@ -792,6 +824,7 @@ class RustParser(LanguageParser):
         entity_refs = all_entity_refs
         entity_imports = all_entity_imports
         entity_crates = all_entity_crates
+        value_owner = all_value_owner
         pending_impls = all_pending_impls
         pending_trait_bounds = all_pending_trait_bounds
 
@@ -816,6 +849,9 @@ class RustParser(LanguageParser):
                 fqn = ".".join(candidate)
                 if fqn in entities:
                     return fqn
+                # Within its own module a value is no dependency worth an edge.
+                if fqn in value_owner and candidate[:-1] != current:
+                    return value_owner[fqn]
             # A qualified path that did not match is external or unresolved;
             # falling back by its final name could link ``std::io::Error`` to
             # an unrelated local ``Error``. Keep the unique-name fallback only

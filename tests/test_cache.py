@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import subprocess
 import sys
 from unittest.mock import Mock
 
@@ -18,6 +19,7 @@ from arcade_agent.cache import (
     invalidate_cache,
     put_cached_graph,
 )
+from arcade_agent.incremental import ExtractCache
 from arcade_agent.parsers.graph import DependencyGraph, Edge, Entity
 from arcade_agent.parsers.java import JavaParser
 from arcade_agent.parsers.typescript import TypeScriptParser
@@ -604,3 +606,46 @@ def test_corrupt_cache_file_returns_none(tmp_project):
     assert result is None
     # Corrupt file should be cleaned up
     assert not (cache_dir / "bad_key.json").exists()
+
+
+def test_go_mod_above_the_analysed_folder_changes_the_key_and_the_graph(tmp_path):
+    """The module path decides which imports are the project's own."""
+    pytest.importorskip("tree_sitter_go")
+    manifest = tmp_path / "go.mod"
+    manifest.write_text("module acme.io/shop\n")
+    root = tmp_path / "internal"
+    for name, content in {
+        "store/s.go": "package store\nfunc New() int { return 1 }\n",
+        "api/a.go": 'package api\nimport "acme.io/shop/internal/store"\n'
+                    "func H() int { return store.New() }\n",
+    }.items():
+        (root / name).parent.mkdir(parents=True)
+        (root / name).write_text(content)
+
+    first_key = cache_key(str(root), "go", None)
+    assert ("api.H", "store.New", "uses") in parse(str(root), language="go").to_edge_tuples()
+
+    manifest.write_text("module other.io/shop\n")
+    newer = manifest.stat().st_mtime + 2
+    os.utime(manifest, (newer, newer))
+    assert cache_key(str(root), "go", None) != first_key
+    assert parse(str(root), language="go").to_edge_tuples() == []
+
+
+def test_cache_stays_out_of_git_in_the_analysed_repository(tmp_path):
+    """Analysing a subfolder must not leave untracked files behind."""
+    root = tmp_path / "src"
+    root.mkdir()
+    (root / "a.py").write_text("def f():\n    return 1\n")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "-A"], check=True)
+
+    parse(str(root), language="python")
+    ExtractCache(root)
+
+    assert (root / ".arcade-cache" / "extract").is_dir()
+    status = subprocess.run(
+        ["git", "-C", str(tmp_path), "status", "--porcelain", "--untracked-files=all"],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    assert status.splitlines() == ["A  src/a.py"]

@@ -8,6 +8,7 @@ from tree_sitter import Language, Node, Parser
 
 from arcade_agent.parsers.base import LanguageParser, register_parser
 from arcade_agent.parsers.graph import DependencyGraph, Edge, Entity
+from arcade_agent.parsers.jvm import resolve_import, resolve_type_name, wildcard_targets
 
 JAVA_LANGUAGE = Language(tsjava.language())
 
@@ -36,7 +37,7 @@ def _extract_imports(root_node: Node) -> list[tuple[str, bool]]:
         if child.type == "import_declaration":
             wildcard = any(sub.type == "asterisk" for sub in child.children)
             for sub in child.children:
-                if sub.type == "scoped_identifier":
+                if sub.type in ("scoped_identifier", "identifier"):
                     imports.append((_get_text(sub), wildcard))
     return imports
 
@@ -138,30 +139,6 @@ def _extract_methods(type_decl: dict[str, Any], package: str) -> list[dict[str, 
     return methods
 
 
-def _resolve_name(
-    simple_name: str,
-    source_entity: Entity,
-    fqn_index: dict[str, str],
-    entities: dict[str, Entity],
-) -> str | None:
-    """Resolve a simple class name to its FQN."""
-    if simple_name in entities:
-        return simple_name
-
-    for imp in source_entity.imports:
-        if imp.endswith(f".{simple_name}") and imp in entities:
-            return imp
-
-    same_pkg_fqn = f"{source_entity.package}.{simple_name}"
-    if same_pkg_fqn in entities:
-        return same_pkg_fqn
-
-    if simple_name in fqn_index:
-        return fqn_index[simple_name]
-
-    return None
-
-
 @register_parser
 class JavaParser(LanguageParser):
     """Java source code parser using tree-sitter."""
@@ -195,6 +172,7 @@ class JavaParser(LanguageParser):
         # Simple names each entity references; same-package types need no
         # import, so these are the only evidence of that coupling.
         refs_by_fqn: dict[str, set[str]] = {}
+        wildcards_by_fqn: dict[str, list[str]] = {}
 
         # First pass: collect all entities
         for java_file in files:
@@ -207,6 +185,7 @@ class JavaParser(LanguageParser):
             root_node = tree.root_node
             package = _extract_package(root_node)
             imports = _extract_imports(root_node)
+            wildcards = [name for name, wildcard in imports if wildcard]
             rel_path = str(java_file.relative_to(root))
 
             type_decls = _extract_type_declarations(root_node)
@@ -216,6 +195,7 @@ class JavaParser(LanguageParser):
 
                 decl_refs = _extract_referenced_names(decl["node"])
                 refs_by_fqn[fqn] = decl_refs
+                wildcards_by_fqn[fqn] = wildcards
                 entity = Entity(
                     fqn=fqn,
                     name=class_name,
@@ -235,6 +215,7 @@ class JavaParser(LanguageParser):
                     method_fqn = f"{method_decl['owner_fqn']}.{method_decl['name']}"
                     method_refs = _extract_referenced_names(method_decl["node"])
                     refs_by_fqn[method_fqn] = method_refs
+                    wildcards_by_fqn[method_fqn] = wildcards
                     entities[method_fqn] = Entity(
                         fqn=method_fqn,
                         name=method_decl["name"],
@@ -247,24 +228,17 @@ class JavaParser(LanguageParser):
                     )
                     packages.setdefault(package, []).append(method_fqn)
 
-        # Build name -> fqn index
-        fqn_index: dict[str, str] = {}
-        for entity in entities.values():
-            fqn_index[entity.name] = entity.fqn
-
         # Second pass: resolve dependencies
         for entity in entities.values():
             # Import edges
-            for imp in entity.imports:
-                target = imp
-                if target in entities:
-                    edges.append(Edge(source=entity.fqn, target=target, relation="import"))
-                else:
-                    simple = imp.split(".")[-1]
-                    if simple in fqn_index and fqn_index[simple] != entity.fqn:
-                        edges.append(
-                            Edge(source=entity.fqn, target=fqn_index[simple], relation="import")
-                        )
+            wildcards = wildcards_by_fqn.get(entity.fqn, [])
+            imported = [resolve_import(imp, entities) for imp in entity.imports]
+            imported += wildcard_targets(
+                refs_by_fqn.get(entity.fqn, ()), entity, entities, wildcards
+            )
+            for import_target in imported:
+                if import_target is not None and import_target != entity.fqn:
+                    edges.append(Edge(source=entity.fqn, target=import_target, relation="import"))
 
             # Same-package type references (no import needed in Java)
             owner = entity.properties.get("owner") if entity.properties else None
@@ -281,13 +255,13 @@ class JavaParser(LanguageParser):
 
             # Inheritance edge
             if entity.superclass:
-                target_fqn = _resolve_name(entity.superclass, entity, fqn_index, entities)
+                target_fqn = resolve_type_name(entity.superclass, entity, entities, wildcards)
                 if target_fqn:
                     edges.append(Edge(source=entity.fqn, target=target_fqn, relation="extends"))
 
             # Interface edges
             for iface in entity.interfaces:
-                target_fqn = _resolve_name(iface, entity, fqn_index, entities)
+                target_fqn = resolve_type_name(iface, entity, entities, wildcards)
                 if target_fqn:
                     edges.append(
                         Edge(source=entity.fqn, target=target_fqn, relation="implements")

@@ -133,3 +133,23 @@ prevention rules so the same defect is not rediscovered language by language.
 - **Prevention:** Treat parser upgrades, graph metadata changes, source-selection flags
   and non-source resolution inputs as cache contract changes.
 - First tracked: Java issue #47 / PR #52 and TypeScript PR #42 review.
+
+## 7. Dependencies missing at file level or bound by last name
+
+- **Symptom:** A guardrail check passed although `api` imported and used `store`,
+  because the use stood at file level (`repo = Repo()`, a route table, an exported
+  constant). Another check failed on a dependency that did not exist: Ktor's
+  `io.ktor.server.routing.get` was linked to the project's own `Repo.get()`.
+- **Root cause:** Only the bodies of functions and classes were scanned for uses,
+  so file-level code had no entity to start an edge from. An import or superclass
+  that resolved to nothing was matched to any entity with the same last name.
+- **Detection:** For each language, pair a use at file level with an unused import
+  of the same target, and an import of a library member with a project entity of
+  the same last name. `tests/test_parsers/test_dependency_binding.py` holds both
+  tables.
+- **Fix:** One top-level declaration of a file stands in for its file-level
+  code; a file with nothing but variables gets a `module` entity where the
+  language has no other. Names bind only through the import, the enclosing scopes,
+  the package or a wildcard; otherwise they stay unresolved.
+- **Prevention:** Never fall back to a repo-wide lookup by last name. A missing
+  edge and an invented edge both turn a guardrail verdict around.
