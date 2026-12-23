@@ -85,18 +85,18 @@ def visualize(
         )
     elif format == "dot":
         content = export_dot(architecture, dep_graph)
-        output_path.write_text(content)
+        output_path.write_text(content, encoding="utf-8")
     elif format == "json":
         content = export_json(dep_graph, architecture, smells, metrics)
-        output_path.write_text(content)
+        output_path.write_text(content, encoding="utf-8")
     elif format == "rsf":
         content = export_rsf(architecture)
-        output_path.write_text(content)
+        output_path.write_text(content, encoding="utf-8")
     elif format == "mermaid":
         content = build_mermaid_diagram(architecture, dep_graph)
-        output_path.write_text(content)
+        output_path.write_text(content, encoding="utf-8")
     elif format == "sarif":
         content = export_sarif(smells, repo_name=repo_name, version=version)
-        output_path.write_text(content)
+        output_path.write_text(content, encoding="utf-8")
 
     return str(output_path)
