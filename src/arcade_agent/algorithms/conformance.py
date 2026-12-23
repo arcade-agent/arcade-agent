@@ -159,7 +159,8 @@ def load_spec(path: str | Path) -> ArchitectureSpec:
     Returns:
         The parsed spec.
     """
-    return ArchitectureSpec.from_dict(json.loads(Path(path).read_text()))
+    # "utf-8-sig" also accepts the byte order mark some Windows tools add.
+    return ArchitectureSpec.from_dict(json.loads(Path(path).read_text(encoding="utf-8-sig")))
 
 
 def glob_to_regex(pattern: str) -> re.Pattern[str]:

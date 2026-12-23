@@ -454,7 +454,7 @@ def export_html(
         concerns=concerns or {},
     )
 
-    output_path.write_text(html)
+    output_path.write_text(html, encoding="utf-8")
     return output_path
 
 
@@ -776,7 +776,7 @@ def export_comparison_html(
         packages=packages,
     )
 
-    output_path.write_text(html)
+    output_path.write_text(html, encoding="utf-8")
     return output_path
 
 
@@ -1018,5 +1018,5 @@ def export_evolution_html(report: dict, output_path: Path) -> Path:
         ),
         run_url=report.get("run_url", ""),
     )
-    output_path.write_text(html)
+    output_path.write_text(html, encoding="utf-8")
     return output_path

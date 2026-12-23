@@ -21,6 +21,7 @@ import sys
 from typing import Any
 
 from arcade_agent import __version__
+from arcade_agent.display import use_utf8_output
 from arcade_agent.tools import guard
 
 _ICON = {"PASS": "PASS", "WARN": "WARN", "FAIL": "FAIL"}
@@ -80,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         Process exit code.
     """
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         prog="arcade-guard", description="Architecture guardrail for coding agents"
     )

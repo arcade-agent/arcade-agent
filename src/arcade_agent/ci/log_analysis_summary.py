@@ -9,6 +9,8 @@ import json
 import sys
 from pathlib import Path
 
+from arcade_agent.display import use_utf8_output
+
 
 def _severity_icon(severity: str) -> str:
     return {"high": "🔴", "medium": "🟡", "low": "🟢"}.get(severity.lower(), "⚪")
@@ -35,6 +37,7 @@ def _component_count(component: dict) -> int:
 
 
 def main() -> None:
+    use_utf8_output()
     if len(sys.argv) < 2:
         print("Usage: log_analysis_summary.py <results.json>")
         sys.exit(1)

@@ -24,7 +24,7 @@ from arcade_agent.ci.graph_filter import (
     SELF_DOGFOOD_PROFILE,
     _filter_non_architectural_entities,
 )
-from arcade_agent.display import display_value
+from arcade_agent.display import display_value, use_utf8_output
 from arcade_agent.exporters.changelog_md import render_changelog_markdown
 from arcade_agent.exporters.mermaid import mermaid_label_text, mermaid_node_id
 from arcade_agent.parsers.graph import DependencyGraph
@@ -331,6 +331,7 @@ def _baseline_smell_keys(
 
 
 def main(argv: list[str] | None = None) -> None:
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         description="Detect architecture drift against a stored baseline."
     )

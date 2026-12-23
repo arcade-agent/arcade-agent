@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 from arcade_agent.algorithms.architecture import Architecture, Component
+from arcade_agent.display import use_utf8_output
 from arcade_agent.exporters.html import build_snapshot_mermaid, export_evolution_html
 from arcade_agent.tools.compare import compare
 
@@ -867,7 +868,7 @@ def _write_step_summary(path: Path, report: dict) -> None:
             f"\n📄 [Open workflow run and download comparison artifacts]({report['run_url']})"
         )
 
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def _reconstruct_architecture(data: dict) -> Architecture | None:
@@ -1341,6 +1342,7 @@ def build_comment(
 
 
 def main() -> None:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description="Compare architecture results vs baseline")
     parser.add_argument("current", help="Path to current analysis JSON")
     parser.add_argument("baseline", nargs="?", help="Path to baseline JSON (optional)")
@@ -1405,7 +1407,7 @@ def main() -> None:
     )
 
     out = Path(args.output)
-    out.write_text(comment)
+    out.write_text(comment, encoding="utf-8")
     print(f"PR comment written to {out}")
 
     if args.output_html:

@@ -18,6 +18,7 @@ from arcade_agent import __version__
 from arcade_agent.algorithms.coupling import compute_balanced_scores, graph_quality_context
 from arcade_agent.algorithms.smells import SmellInstance
 from arcade_agent.ci.graph_filter import _filter_non_architectural_entities
+from arcade_agent.display import use_utf8_output
 from arcade_agent.exporters.json import build_component_summary, build_graph_summary
 from arcade_agent.tools.compute_metrics import compute_metrics
 from arcade_agent.tools.detect_smells import detect_smells
@@ -39,6 +40,7 @@ def _smell_to_dict(smell: SmellInstance) -> dict[str, Any]:
 
 
 def main() -> None:
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         prog="arcade-self-analysis",
         description="Run architecture self-analysis on a source tree",
