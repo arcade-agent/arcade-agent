@@ -75,6 +75,8 @@ class _ExtractedFile:
     member_references: dict[str, dict[str, set[str]]]
     exports: dict[str, str]
     reexports: tuple[_ReExport, ...]
+    # Entity standing in for the file: its module-level values and code.
+    representative: str | None = None
 
 
 def _get_text(node: Node | None) -> str:
@@ -186,6 +188,41 @@ def _member_references(node: Node) -> dict[str, set[str]]:
                 )
         stack.extend(current.children)
     return references
+
+
+def _file_level_nodes(root_node: Node, declared: set[int]) -> list[Node]:
+    """Module-level code outside the extracted declarations.
+
+    Imports, re-exports and ``require`` bindings are left out: they bring a
+    name in, which is not a use of it.
+
+    Args:
+        root_node: Program node of the file.
+        declared: Ids of the declaration nodes, which are entities themselves.
+
+    Returns:
+        The outermost nodes that hold the remaining code.
+    """
+    nodes: list[Node] = []
+    stack = list(root_node.children)
+    while stack:
+        node = stack.pop()
+        if node.id in declared or node.type == "import_statement":
+            continue
+        if node.type == "export_statement":
+            if node.child_by_field_name("source") is None:
+                stack.extend(node.children)
+        elif node.type in ("lexical_declaration", "variable_declaration"):
+            stack.extend(node.named_children)
+        elif node.type == "variable_declarator":
+            value = node.child_by_field_name("value")
+            if value is not None and value.type == "member_expression":
+                value = value.child_by_field_name("object")
+            if _require_source(value) is None:
+                nodes.append(node)
+        else:
+            nodes.append(node)
+    return nodes
 
 
 def _extract_imports(root_node: Node) -> tuple[_Import, ...]:
@@ -545,6 +582,11 @@ def _extract_file(path: Path, root: Path, parser: Parser) -> _ExtractedFile | No
         iter(sorted(fqn for fqn, entity in entities.items() if entity.kind != "method")),
         None,
     )
+    if representative is not None and representative != module:
+        for node in _file_level_nodes(root_node, {item.node.id for item in declarations}):
+            references[representative] |= _referenced_names(node)
+            for namespace, members in _member_references(node).items():
+                member_references[representative].setdefault(namespace, set()).update(members)
     if representative is not None:
         for name, exported in module_values.items():
             if exported:
@@ -610,6 +652,7 @@ def _extract_file(path: Path, root: Path, parser: Parser) -> _ExtractedFile | No
         member_references=member_references,
         exports=exports,
         reexports=reexports,
+        representative=representative,
     )
 
 
@@ -643,6 +686,7 @@ class TypeScriptParser(LanguageParser):
         reexports_by_module: dict[str, tuple[_ReExport, ...]] = {}
         file_by_module: dict[str, Path] = {}
         module_entity_by_module: dict[str, str] = {}
+        representative_by_module: dict[str, str] = {}
         module_by_file: dict[Path, str] = {}
         parsed_files: list[Path] = []
         duplicate_entities: list[tuple[str, str]] = []
@@ -702,6 +746,9 @@ class TypeScriptParser(LanguageParser):
             }
             if entity_file.get(extracted.module) == source_file:
                 module_entity_by_module[source_key] = extracted.module
+            if (extracted.representative is not None
+                    and entity_file.get(extracted.representative) == source_file):
+                representative_by_module[source_key] = extracted.representative
         if duplicate_entities:
             logger.warning(
                 "Kept the first declaration for %d duplicate TypeScript entity FQN(s) "
@@ -801,7 +848,12 @@ class TypeScriptParser(LanguageParser):
                     emitted = emitted or namespace_emitted
 
                 if not imported.names and not imported.namespaces and imported.default is None:
+                    # ``import './setup'`` runs the whole file.
                     module_entity = module_entity_by_module.get(resolution.module)
+                    if module_entity is None and fqn == representative_by_module.get(
+                        importing_file.relative_to(root).as_posix()
+                    ):
+                        module_entity = representative_by_module.get(resolution.module)
                     if module_entity is not None:
                         emitted = emit(fqn, module_entity) or emitted
 

@@ -9,6 +9,7 @@ from tree_sitter import Language, Node, Parser
 
 from arcade_agent.parsers.base import LanguageParser, register_parser
 from arcade_agent.parsers.graph import DependencyGraph, Edge, Entity
+from arcade_agent.parsers.jvm import resolve_import, resolve_type_name, wildcard_targets
 
 KOTLIN_LANGUAGE = Language(tskotlin.language())
 
@@ -31,10 +32,11 @@ def _extract_package(root_node: Node) -> str:
     return ""
 
 
-def _extract_imports(root_node: Node) -> tuple[list[str], dict[str, str]]:
-    """Return (import FQNs, alias -> FQN map)."""
+def _extract_imports(root_node: Node) -> tuple[list[str], dict[str, str], list[str]]:
+    """Return (import FQNs, alias -> FQN map, the imports written with ``.*``)."""
     imports: list[str] = []
     aliases: dict[str, str] = {}
+    wildcards: list[str] = []
     for child in root_node.children:
         if child.type != "import":
             continue
@@ -53,7 +55,39 @@ def _extract_imports(root_node: Node) -> tuple[list[str], dict[str, str]]:
         imports.append(qualified)
         if alias:
             aliases[alias] = qualified
-    return imports, aliases
+        if any(sub.type == "*" for sub in child.children):
+            wildcards.append(qualified)
+    return imports, aliases, wildcards
+
+
+def _extract_top_level_values(root_node: Node) -> list[str]:
+    """Names of top-level properties and type aliases, which are not entities."""
+    names: list[str] = []
+    for child in root_node.children:
+        if child.type == "type_alias":
+            name_node = child.child_by_field_name("type") or next(
+                (sub for sub in child.children if sub.type == "identifier"), None
+            )
+            names.append(_get_text(name_node))
+        elif child.type == "property_declaration":
+            for sub in child.children:
+                if sub.type == "variable_declaration":
+                    names.extend(
+                        _get_text(part) for part in sub.children if part.type == "identifier"
+                    )
+    return [name for name in names if name]
+
+
+def _extract_used_names(root_node: Node) -> set[str]:
+    """Simple names used in a file, outside its package and import headers."""
+    names: set[str] = set()
+    stack = [c for c in root_node.children if c.type not in ("import", "package_header")]
+    while stack:
+        node = stack.pop()
+        if node.type == "identifier":
+            names.add(_get_text(node))
+        stack.extend(node.children)
+    return names
 
 
 def _has_modifier(node: Node, keyword: str) -> bool:
@@ -309,40 +343,6 @@ def _extract_top_level_functions(root_node: Node) -> list[dict]:
     return functions
 
 
-def _resolve_name(
-    simple_name: str,
-    source_entity: Entity,
-    fqn_index: dict[str, str],
-    entities: dict[str, Entity],
-    aliases: dict[str, str],
-) -> str | None:
-    if simple_name in entities:
-        return simple_name
-
-    if simple_name in aliases:
-        aliased = aliases[simple_name]
-        if aliased in entities:
-            return aliased
-
-    for imp in source_entity.imports:
-        if imp.endswith(f".{simple_name}") and imp in entities:
-            return imp
-
-    same_pkg_fqn = f"{source_entity.package}.{simple_name}"
-    if same_pkg_fqn in entities:
-        return same_pkg_fqn
-
-    # A qualified name that did not resolve exactly must not bind to an
-    # unrelated same-leaf type in another package.
-    if "." in simple_name:
-        return None
-
-    if simple_name in fqn_index:
-        return fqn_index[simple_name]
-
-    return None
-
-
 @register_parser
 class KotlinParser(LanguageParser):
     """Kotlin source code parser using tree-sitter."""
@@ -367,6 +367,12 @@ class KotlinParser(LanguageParser):
         edges: list[Edge] = []
         packages: dict[str, list[str]] = {}
         entity_aliases: dict[str, dict[str, str]] = {}
+        wildcards_by_file: dict[str, list[str]] = {}
+        names_by_file: dict[str, set[str]] = {}
+        aliases_by_file: dict[str, dict[str, str]] = {}
+        # Top-level properties and type aliases are not entities; an import of
+        # one links to the entity standing in for its file.
+        value_owner: dict[str, str] = {}
 
         for kotlin_file in files:
             try:
@@ -377,9 +383,15 @@ class KotlinParser(LanguageParser):
 
             root_node = tree.root_node
             package = _extract_package(root_node)
-            imports, aliases = _extract_imports(root_node)
+            imports, aliases, wildcards = _extract_imports(root_node)
             rel_path = str(kotlin_file.relative_to(root))
 
+            wildcards_by_file[rel_path] = wildcards
+            aliases_by_file[rel_path] = aliases
+            if wildcards:
+                names_by_file[rel_path] = _extract_used_names(root_node)
+
+            file_entities: list[str] = []
             type_decls = _extract_type_declarations(root_node)
             for decl in type_decls:
                 type_name = decl["name"]
@@ -405,6 +417,7 @@ class KotlinParser(LanguageParser):
                     properties=props,
                 )
                 entities[fqn] = entity
+                file_entities.append(fqn)
                 entity_aliases[fqn] = dict(aliases)
                 packages.setdefault(package, []).append(fqn)
 
@@ -434,34 +447,60 @@ class KotlinParser(LanguageParser):
                     imports=imports,
                     properties={"import_aliases": dict(aliases)} if aliases else {},
                 )
+                file_entities.append(fqn)
                 entity_aliases[fqn] = dict(aliases)
                 packages.setdefault(package, []).append(fqn)
 
-        fqn_index: dict[str, str] = {}
-        for entity in entities.values():
-            # Prefer leaf name for nested types; later duplicates keep last write
-            # which is acceptable for same-name types across packages (same as Java).
-            fqn_index[entity.name] = entity.fqn
+            values = _extract_top_level_values(root_node)
+            if values and not file_entities and kotlin_file.suffix == ".kt":
+                # Only properties: without an entity the file's dependencies
+                # would vanish. Named like the class Kotlin compiles it to.
+                name = f"{kotlin_file.stem[:1].upper()}{kotlin_file.stem[1:]}Kt"
+                fqn = f"{package}.{name}" if package else name
+                if fqn not in entities:
+                    entities[fqn] = Entity(
+                        fqn=fqn,
+                        name=name,
+                        package=package,
+                        file_path=rel_path,
+                        kind="module",
+                        language="kotlin",
+                        imports=imports,
+                        properties={"import_aliases": dict(aliases)} if aliases else {},
+                    )
+                    entity_aliases[fqn] = dict(aliases)
+                    packages.setdefault(package, []).append(fqn)
+                    file_entities.append(fqn)
+            if file_entities:
+                for value in values:
+                    value_owner.setdefault(
+                        f"{package}.{value}" if package else value, file_entities[0]
+                    )
 
+        # The names and the wildcard imports are those of the whole file.
+        targets_by_file: dict[str, list[str]] = {}
         for entity in entities.values():
             aliases = entity_aliases.get(entity.fqn, {})
-            for imp in entity.imports:
-                if imp in entities:
-                    edges.append(Edge(source=entity.fqn, target=imp, relation="import"))
-                else:
-                    simple = imp.split(".")[-1]
-                    if simple in fqn_index and fqn_index[simple] != entity.fqn:
-                        edges.append(
-                            Edge(
-                                source=entity.fqn,
-                                target=fqn_index[simple],
-                                relation="import",
-                            )
-                        )
+            wildcards = wildcards_by_file.get(entity.file_path, [])
+            imported = [
+                value_owner.get(imp) or resolve_import(imp, entities)
+                for imp in entity.imports
+            ]
+            if entity.file_path not in targets_by_file:
+                targets_by_file[entity.file_path] = wildcard_targets(
+                    names_by_file.get(entity.file_path, ()), entity, entities, wildcards,
+                    aliases_by_file.get(entity.file_path), value_owner,
+                )
+            imported += targets_by_file[entity.file_path]
+            for import_target in imported:
+                if import_target is not None and import_target != entity.fqn:
+                    edges.append(
+                        Edge(source=entity.fqn, target=import_target, relation="import")
+                    )
 
             if entity.superclass:
-                target_fqn = _resolve_name(
-                    entity.superclass, entity, fqn_index, entities, aliases
+                target_fqn = resolve_type_name(
+                    entity.superclass, entity, entities, wildcards, aliases
                 )
                 if target_fqn:
                     edges.append(
@@ -469,7 +508,7 @@ class KotlinParser(LanguageParser):
                     )
 
             for iface in entity.interfaces:
-                target_fqn = _resolve_name(iface, entity, fqn_index, entities, aliases)
+                target_fqn = resolve_type_name(iface, entity, entities, wildcards, aliases)
                 if target_fqn:
                     edges.append(
                         Edge(

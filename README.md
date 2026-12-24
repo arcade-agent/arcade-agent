@@ -311,7 +311,7 @@ cross-language edges are only created *within a language family*:
 | `jvm` | `java`, `kotlin` | Yes — validated pair (shared FQN space, extends/implements across languages) |
 | every other language | `python`, `go`, `typescript`, `c`, ... | No — parsed and merged into one graph, but never linked to another family |
 
-The relink heuristics are dotted-name tuned (packages, unique leaf names,
+The relink rules are dotted-name tuned (packages, wildcard imports,
 `import a.b.C`) and only the JVM pair is covered by tests, so a Python
 `com.auth.service` module and a Java `com.auth.service` class are never
 confused for each other. When such an FQN coincidence happens across families

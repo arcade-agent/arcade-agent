@@ -25,10 +25,12 @@ language correctly but will not attempt cross-language linking between them.
 from __future__ import annotations
 
 import logging
+from collections.abc import Container
 from dataclasses import replace
 from typing import Any
 
 from arcade_agent.parsers.graph import DependencyGraph, Edge, Entity, merge_relation_coverage
+from arcade_agent.parsers.jvm import imported_names, resolve_import
 
 logger = logging.getLogger(__name__)
 
@@ -62,9 +64,9 @@ def language_family(language: str | None) -> str:
 def resolve_name(
     simple_name: str,
     source_entity: Entity,
-    fqn_index: dict[str, dict[str, str]],
     entities: dict[str, Entity],
     aliases: dict[str, str] | None = None,
+    packages: Container[str] = (),
 ) -> str | None:
     """Resolve a simple or qualified type name to an entity FQN.
 
@@ -75,9 +77,10 @@ def resolve_name(
     Args:
         simple_name: Simple or dotted type name as written in the source.
         source_entity: Entity that referenced *simple_name*.
-        fqn_index: Family-scoped unique-leaf index from ``_build_fqn_index``.
         entities: All entities of the merged graph, keyed by FQN.
         aliases: Optional import aliases declared by *source_entity*.
+        packages: Packages of the project, to tell a wildcard import (recorded
+            as its package) from the import of a library type.
 
     Returns:
         The resolved FQN, or None when no family-compatible entity matches.
@@ -91,14 +94,21 @@ def resolve_name(
     if compatible(simple_name):
         return simple_name
 
-    if aliases and simple_name in aliases:
-        aliased = aliases[simple_name]
-        if compatible(aliased):
-            return aliased
-
-    for imp in source_entity.imports:
-        if imp.endswith(f".{simple_name}") and compatible(imp):
-            return imp
+    if family == "jvm":
+        imported = imported_names(source_entity, aliases=aliases).get(simple_name)
+        if imported is not None and compatible(imported):
+            return imported
+        # An import of a library type: nothing in the project that shares its
+        # simple name can be meant. The last segment of a wildcard import
+        # (recorded as its package) binds no name.
+        if imported is not None and imported not in packages:
+            return None
+    else:
+        if aliases and compatible(aliases.get(simple_name, "")):
+            return aliases[simple_name]
+        for imp in source_entity.imports:
+            if imp.endswith(f".{simple_name}") and compatible(imp):
+                return imp
 
     if source_entity.package:
         same_pkg_fqn = f"{source_entity.package}.{simple_name}"
@@ -111,9 +121,12 @@ def resolve_name(
     if "." in simple_name:
         return None
 
-    # Unqualified fallback: only same-family entities are candidates, and the
-    # leaf name must be unique inside that family.
-    return fqn_index.get(family, {}).get(simple_name)
+    # A JVM wildcard import (``import store.*``) is recorded as its package.
+    if family == "jvm":
+        for package in source_entity.imports:
+            if compatible(f"{package}.{simple_name}"):
+                return f"{package}.{simple_name}"
+    return None
 
 
 def _aliases_for(entity: Entity) -> dict[str, str]:
@@ -121,30 +134,6 @@ def _aliases_for(entity: Entity) -> dict[str, str]:
     if isinstance(raw, dict):
         return {str(k): str(v) for k, v in raw.items()}
     return {}
-
-
-def _build_fqn_index(entities: dict[str, Entity]) -> dict[str, dict[str, str]]:
-    """Index leaf name -> FQN, scoped per language family.
-
-    Uniqueness is evaluated inside a family: a Java ``Base`` and a Python
-    ``Base`` do not make each other ambiguous, and neither can resolve to the
-    other.
-
-    Args:
-        entities: All entities of the merged graph, keyed by FQN.
-
-    Returns:
-        Mapping family -> {leaf name: FQN} for leaves unique in that family.
-    """
-    candidates: dict[str, dict[str, list[str]]] = {}
-    for entity in entities.values():
-        family = language_family(entity.language)
-        candidates.setdefault(family, {}).setdefault(entity.name, []).append(entity.fqn)
-    # Unqualified fallback is only safe when the leaf name is unique in-family.
-    return {
-        family: {name: fqns[0] for name, fqns in names.items() if len(fqns) == 1}
-        for family, names in candidates.items()
-    }
 
 
 def relink_edges(graph: DependencyGraph) -> DependencyGraph:
@@ -163,7 +152,7 @@ def relink_edges(graph: DependencyGraph) -> DependencyGraph:
         New DependencyGraph with the additional resolvable edges.
     """
     entities = graph.entities
-    fqn_index = _build_fqn_index(entities)
+    project_packages = {entity.package for entity in entities.values()}
     seen = {(e.source, e.target, e.relation) for e in graph.edges}
     new_edges: list[Edge] = list(graph.edges)
 
@@ -185,20 +174,20 @@ def relink_edges(graph: DependencyGraph) -> DependencyGraph:
                 # import edge.
                 if language_family(imported.language) == family:
                     add(entity.fqn, imp, "import")
-            elif "." not in imp:
-                resolved = fqn_index.get(family, {}).get(imp)
-                if resolved and resolved != entity.fqn:
+            elif family == "jvm":
+                resolved = resolve_import(imp, entities)
+                if resolved and language_family(entities[resolved].language) == family:
                     add(entity.fqn, resolved, "import")
 
         if entity.superclass:
             target = resolve_name(
-                entity.superclass, entity, fqn_index, entities, aliases
+                entity.superclass, entity, entities, aliases, project_packages
             )
             if target:
                 add(entity.fqn, target, "extends")
 
         for iface in entity.interfaces:
-            target = resolve_name(iface, entity, fqn_index, entities, aliases)
+            target = resolve_name(iface, entity, entities, aliases, project_packages)
             if target:
                 add(entity.fqn, target, "implements")
 

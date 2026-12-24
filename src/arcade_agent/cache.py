@@ -8,18 +8,43 @@ import tempfile
 from pathlib import Path
 
 from arcade_agent.parsers import typescript_resolution
+from arcade_agent.parsers.go_modules import go_mod_files
 from arcade_agent.parsers.graph import DependencyGraph
 from arcade_agent.serialization import dict_to_graph, graph_to_dict
 
 logger = logging.getLogger(__name__)
 
 _CACHE_DIR = ".arcade-cache"
-_GRAPH_CACHE_SCHEMA_VERSION = "14"
+_GRAPH_CACHE_SCHEMA_VERSION = "15"
 
 
 def _cache_dir(project_root: Path) -> Path:
     """Return the cache directory for a project."""
     return project_root / _CACHE_DIR
+
+
+def ensure_cache_dir(project_root: Path) -> Path:
+    """Create the cache directory of a project so that git ignores it.
+
+    The cache lives inside the analysed repository, whose own ``.gitignore``
+    rarely lists it. A ``.gitignore`` in the directory itself keeps it out of
+    ``git status`` and out of commits without changing the repository's files.
+
+    Args:
+        project_root: Root directory of the project.
+
+    Returns:
+        The cache directory.
+    """
+    cache_dir = _cache_dir(project_root)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    ignore_file = cache_dir / ".gitignore"
+    if not ignore_file.exists():
+        try:
+            ignore_file.write_text("# Written by arcade-agent.\n*\n", encoding="utf-8")
+        except OSError as error:
+            logger.warning("Cannot write %s: %s", ignore_file, error)
+    return cache_dir
 
 
 _SOURCE_SUFFIXES = {
@@ -147,7 +172,8 @@ def cache_key(
     times, ensuring the cache is automatically invalidated when any source file
     changes. Bump the graph schema version when parser behavior changes.
     Non-source resolver inputs are included for languages whose graph
-    identity depends on them (Cargo manifests for Rust; package/tsconfig files
+    identity depends on them (Cargo manifests for Rust; go.mod files for Go;
+    package/tsconfig files
     and their declared config dependencies for TypeScript/JavaScript).
 
     Args:
@@ -185,6 +211,12 @@ def cache_key(
         file_paths.update(
             str(manifest) for manifest in root.rglob("Cargo.toml") if manifest.is_file()
         )
+
+    # A Go import path means what the go.mod files say, one of which can sit
+    # above the analysed folder.
+    go_sources = [Path(fp).resolve() for fp in file_paths if fp.endswith(".go")]
+    if go_sources:
+        file_paths.update(str(manifest) for manifest in go_mod_files(root, go_sources))
 
     tracks_typescript = (language is not None and "typescript" in language) or any(
         Path(file_path).suffix in _TYPESCRIPT_SOURCE_SUFFIXES for file_path in file_paths
@@ -237,8 +269,7 @@ def put_cached_graph(project_root: str, key: str, graph: DependencyGraph) -> Non
         key: Cache key from cache_key().
         graph: The graph to cache.
     """
-    cache_dir = _cache_dir(Path(project_root))
-    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_dir = ensure_cache_dir(Path(project_root))
     cache_file = cache_dir / f"{key}.json"
     payload = json.dumps(graph_to_dict(graph), indent=2) + "\n"
     fd, tmp_name = tempfile.mkstemp(prefix=f".{key}.", suffix=".tmp", dir=cache_dir)

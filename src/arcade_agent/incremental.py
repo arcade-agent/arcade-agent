@@ -23,6 +23,7 @@ import logging
 from dataclasses import asdict
 from pathlib import Path
 
+from arcade_agent.cache import ensure_cache_dir
 from arcade_agent.parsers.graph import Entity
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,7 @@ _SKIP = {"__skip__": True}  # marker: this file contributes no entity
 
 # Bump when per-file extraction changes, so cached facts from an older
 # extractor are not reused for byte-identical files.
-_EXTRACT_VERSION = "5"
+_EXTRACT_VERSION = "7"
 
 
 def file_key(path: Path) -> str:
@@ -56,6 +57,8 @@ def _facts_to_json(ff) -> dict:
         "refs": {fqn: sorted(r) for fqn, r in ff.refs.items()},
         "type_refs": {fqn: sorted(r) for fqn, r in ff.type_refs.items()},
         "module_vars": ff.module_vars,
+        "file_refs": sorted(ff.file_refs),
+        "file_type_refs": sorted(ff.file_type_refs),
     }
 
 
@@ -69,6 +72,8 @@ def _facts_from_json(d: dict):
         refs={fqn: set(r) for fqn, r in d["refs"].items()},
         type_refs={fqn: set(r) for fqn, r in d.get("type_refs", {}).items()},
         module_vars=d.get("module_vars", []),
+        file_refs=set(d.get("file_refs", [])),
+        file_type_refs=set(d.get("file_type_refs", [])),
     )
 
 
@@ -79,7 +84,7 @@ class ExtractCache:
     """
 
     def __init__(self, project_root: str | Path):
-        self.dir = Path(project_root) / ".arcade-cache" / "extract"
+        self.dir = ensure_cache_dir(Path(project_root)) / "extract"
         self.dir.mkdir(parents=True, exist_ok=True)
         self.stats = {"reused": 0, "extracted": 0}
 

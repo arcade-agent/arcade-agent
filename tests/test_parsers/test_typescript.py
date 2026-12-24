@@ -319,7 +319,7 @@ def test_asset_imports_do_not_qualify_source_resolution(tmp_path):
     assert "app.App" in graph.entities
 
 
-def test_resolved_type_alias_and_top_level_imports_are_information_only(tmp_path):
+def test_resolved_type_alias_import_is_information_only(tmp_path):
     (tmp_path / "types.ts").write_text("export type Config = { value: number };\n")
     (tmp_path / "factory.ts").write_text("export function make() {}\n")
     (tmp_path / "use.ts").write_text(
@@ -329,8 +329,9 @@ def test_resolved_type_alias_and_top_level_imports_are_information_only(tmp_path
     graph = TypeScriptParser().parse(sorted(tmp_path.glob("*.ts")), tmp_path)
     summary = _resolution_summary(graph)
     assert summary["resolved_local"] == 2
-    assert summary["unlinked_local"] == 2
+    assert summary["unlinked_local"] == 1  # the type alias; make() is used at file level
     assert summary["metrics_qualified"] is False
+    assert ("use.App", "factory.make", "import") in graph.to_edge_tuples()
 
 
 def test_type_alias_import_never_links_to_an_unrelated_unique_class(tmp_path):

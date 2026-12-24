@@ -76,11 +76,13 @@ def test_unique_leaf_fallback_does_not_cross_family():
     assert _cross_family_edges(linked) == []
 
 
-def test_unique_leaf_fallback_still_works_inside_a_family():
-    """The same fallback remains available for Kotlin -> Java (the MVP pair)."""
+def test_wildcard_import_resolves_a_superclass_inside_a_family():
+    """Kotlin ``import com.example.core.*`` reaches a Java type (the MVP pair)."""
     graph = DependencyGraph(
         entities={
-            "app.KotlinChild": _entity("app.KotlinChild", "kotlin", superclass="Base"),
+            "app.KotlinChild": _entity(
+                "app.KotlinChild", "kotlin", superclass="Base", imports=["com.example.core"]
+            ),
             "com.example.core.Base": _entity("com.example.core.Base", "java"),
         }
     )
@@ -88,6 +90,32 @@ def test_unique_leaf_fallback_still_works_inside_a_family():
     assert relink_edges(graph).to_edge_tuples() == [
         ("app.KotlinChild", "com.example.core.Base", "extends")
     ]
+
+
+@pytest.mark.parametrize("imports", [[], ["org.lib.Base"]])
+def test_superclass_outside_the_project_does_not_bind_by_leaf_name(imports):
+    """A unique leaf name is no evidence: the type is implicit or from a library."""
+    graph = DependencyGraph(
+        entities={
+            "app.KotlinChild": _entity(
+                "app.KotlinChild", "kotlin", superclass="Base", imports=imports
+            ),
+            "com.example.core.Base": _entity("com.example.core.Base", "java"),
+        }
+    )
+
+    assert relink_edges(graph).to_edge_tuples() == []
+
+
+def test_jvm_member_import_resolves_to_the_enclosing_type_across_languages():
+    graph = DependencyGraph(
+        entities={
+            "app.Main": _entity("app.Main", "kotlin", imports=["com.example.Repo.MAX"]),
+            "com.example.Repo": _entity("com.example.Repo", "java"),
+        }
+    )
+
+    assert relink_edges(graph).to_edge_tuples() == [("app.Main", "com.example.Repo", "import")]
 
 
 def test_leaf_import_fallback_does_not_cross_family():
