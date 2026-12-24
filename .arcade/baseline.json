@@ -1,6 +1,6 @@
 {
   "algorithm": "pkg",
-  "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (16 entities reassigned).",
+  "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (13 entities reassigned).",
   "metadata": {
     "analysis_profile": "arcade-self-dogfood-v1",
     "scoring_smells": [
@@ -19,6 +19,13 @@
     ]
   },
   "components": [
+    {
+      "name": "Default",
+      "responsibility": "Entities in (default)",
+      "entities": [
+        "arcade_agent"
+      ]
+    },
     {
       "name": "Algorithms",
       "responsibility": "Entities in algorithms",
@@ -109,6 +116,7 @@
       "responsibility": "Entities in cache",
       "entities": [
         "arcade_agent.cache.cache_key",
+        "arcade_agent.cache.ensure_cache_dir",
         "arcade_agent.cache.get_cached_graph",
         "arcade_agent.cache.invalidate_cache",
         "arcade_agent.cache.put_cached_graph"
@@ -123,6 +131,7 @@
         "arcade_agent.ci.compare_baseline.build_comment",
         "arcade_agent.ci.compare_baseline.build_report_payload",
         "arcade_agent.ci.compare_baseline.main",
+        "arcade_agent.ci.guard_cli.main",
         "arcade_agent.ci.run_self_analysis.main"
       ]
     },
@@ -130,7 +139,6 @@
       "name": "Display",
       "responsibility": "Entities in display",
       "entities": [
-        "arcade_agent.ci.guard_cli.main",
         "arcade_agent.ci.log_analysis_summary.main",
         "arcade_agent.display.display_value",
         "arcade_agent.display.use_utf8_output"
@@ -187,12 +195,18 @@
         "arcade_agent.parsers.base.register_parser",
         "arcade_agent.parsers.c.CParser",
         "arcade_agent.parsers.go.GoParser",
+        "arcade_agent.parsers.go_modules.go_mod_files",
+        "arcade_agent.parsers.go_modules.go_modules",
         "arcade_agent.parsers.graph.DependencyGraph",
         "arcade_agent.parsers.graph.Edge",
         "arcade_agent.parsers.graph.Entity",
         "arcade_agent.parsers.graph.RelationCoverage",
         "arcade_agent.parsers.graph.merge_relation_coverage",
         "arcade_agent.parsers.java.JavaParser",
+        "arcade_agent.parsers.jvm.imported_names",
+        "arcade_agent.parsers.jvm.resolve_import",
+        "arcade_agent.parsers.jvm.resolve_type_name",
+        "arcade_agent.parsers.jvm.wildcard_targets",
         "arcade_agent.parsers.kotlin.KotlinParser",
         "arcade_agent.parsers.multilang.language_family",
         "arcade_agent.parsers.multilang.merge_and_relink",
@@ -220,9 +234,7 @@
         "arcade_agent.parsers.typescript_resolution._PathMapping",
         "arcade_agent.parsers.typescript_resolution._WorkspacePackage",
         "arcade_agent.parsers.typescript_resolution.is_source_import",
-        "arcade_agent.tools.api_surface.api_surface",
-        "arcade_agent.tools.guard.check_architecture",
-        "arcade_agent.tools.guard.remediate"
+        "arcade_agent.tools.api_surface.api_surface"
       ]
     },
     {
@@ -286,10 +298,12 @@
         "arcade_agent.tools.diff_impact.diff_impact",
         "arcade_agent.tools.explain_component.explain_component",
         "arcade_agent.tools.find_relevant.find_relevant",
+        "arcade_agent.tools.guard.check_architecture",
         "arcade_agent.tools.guard.find_spec",
         "arcade_agent.tools.guard.init_spec",
         "arcade_agent.tools.guard.preview_impact",
         "arcade_agent.tools.guard.propose_placement",
+        "arcade_agent.tools.guard.remediate",
         "arcade_agent.tools.query.query",
         "arcade_agent.tools.recover.recover",
         "arcade_agent.tools.registry.ToolDef",
@@ -301,19 +315,19 @@
     }
   ],
   "metrics": {
-    "RCI": 0.5544,
-    "TurboMQ": 5.5698,
-    "BasicMQ": 0.4642,
-    "IntraConnectivity": 0.1117,
-    "InterConnectivity": 0.0295,
+    "RCI": 0.5477,
+    "TurboMQ": 5.1909,
+    "BasicMQ": 0.3993,
+    "IntraConnectivity": 0.1039,
+    "InterConnectivity": 0.0365,
     "TwoWayPairRatio": 0.0,
-    "DependencyHealth": 0.9838,
-    "ComponentBalance": 0.4247,
-    "HubBalance": 0.3636,
-    "BoundaryClarity": 0.9318,
-    "DependencyDistribution": 0.6111,
-    "SmellDiscipline": 0.925,
-    "PrincipleAlignmentScore": 0.8291,
-    "BalancedArchitectureScore": 0.6768
+    "DependencyHealth": 0.9799,
+    "ComponentBalance": 0.3981,
+    "HubBalance": 0.4167,
+    "BoundaryClarity": 0.9295,
+    "DependencyDistribution": 0.6154,
+    "SmellDiscipline": 0.9308,
+    "PrincipleAlignmentScore": 0.8321,
+    "BalancedArchitectureScore": 0.6565
   }
 }
