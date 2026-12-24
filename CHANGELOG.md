@@ -5,6 +5,38 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.8.0](https://github.com/arcade-agent/arcade-agent/compare/v0.7.0...v0.8.0) (2026-12-24)
+
+
+### Features
+
+* **ci:** optionally fail arch-diff on new scoring smells ([#205](https://github.com/arcade-agent/arcade-agent/issues/205)) ([1dadcef](https://github.com/arcade-agent/arcade-agent/commit/1dadcef263d8e489208081fde4f5ef96659eacb6)), closes [#140](https://github.com/arcade-agent/arcade-agent/issues/140)
+* **cli:** expose installed version in guard and self-analysis ([#164](https://github.com/arcade-agent/arcade-agent/issues/164)) ([ca2e263](https://github.com/arcade-agent/arcade-agent/commit/ca2e263a1f3609dbce4bd6ae553e0639b8511c9a))
+* **exporters:** add an accessible HTML report theme toggle ([#210](https://github.com/arcade-agent/arcade-agent/issues/210)) ([249acdf](https://github.com/arcade-agent/arcade-agent/commit/249acdf5b5ee2c27ff4d84b6314be37652af263f))
+* **exporters:** export component inventory and smells as CSV ([#188](https://github.com/arcade-agent/arcade-agent/issues/188)) ([97b7bf8](https://github.com/arcade-agent/arcade-agent/commit/97b7bf85adb23f8e488c0a0f20e1146a43aa4f41))
+* **smells:** add per-file smell attribution helper ([#208](https://github.com/arcade-agent/arcade-agent/issues/208)) ([4bf8f7d](https://github.com/arcade-agent/arcade-agent/commit/4bf8f7d4c6c1a6b60b430cfe1e1a69d9a0b38308))
+* **source:** classify module roles from paths and package names ([#190](https://github.com/arcade-agent/arcade-agent/issues/190)) ([9aea802](https://github.com/arcade-agent/arcade-agent/commit/9aea802e33c05d27f315e38da054a7e217d23c79))
+* **source:** detect Python workspace and package roots ([#200](https://github.com/arcade-agent/arcade-agent/issues/200)) ([b94d12d](https://github.com/arcade-agent/arcade-agent/commit/b94d12d68e84a66e0c1c69d35473df3ae325ebd2))
+* **source:** discover Cargo members and default crates ([#196](https://github.com/arcade-agent/arcade-agent/issues/196)) ([d5e8b28](https://github.com/arcade-agent/arcade-agent/commit/d5e8b28cd3cd9b75baf6fcd45ce90b9d658008dc))
+* **source:** discover JavaScript packages from workspace manifests ([#199](https://github.com/arcade-agent/arcade-agent/issues/199)) ([d1741d8](https://github.com/arcade-agent/arcade-agent/commit/d1741d80f0ab70cf5a71969793bf760827fa09b6))
+* **source:** discover Maven modules from reactor POMs ([#193](https://github.com/arcade-agent/arcade-agent/issues/193)) ([63d0d35](https://github.com/arcade-agent/arcade-agent/commit/63d0d35af2526d90c5b3bd6415c64a4150f54af3))
+* **source:** follow CMake and Meson subdirectory declarations ([#197](https://github.com/arcade-agent/arcade-agent/issues/197)) ([ec457a9](https://github.com/arcade-agent/arcade-agent/commit/ec457a9a3549615d64df701e482e2e15fd92a6bd))
+* **source:** read Go workspace and nested module roots ([#194](https://github.com/arcade-agent/arcade-agent/issues/194)) ([5901148](https://github.com/arcade-agent/arcade-agent/commit/5901148484e23f8616fa3a72edce2d410215a2d7))
+* **source:** resolve Gradle subprojects from settings files ([#195](https://github.com/arcade-agent/arcade-agent/issues/195)) ([48624b6](https://github.com/arcade-agent/arcade-agent/commit/48624b6088adbf548cf7e75f118af7a4fdb8db89))
+
+
+### Bug Fixes
+
+* **cli:** use UTF-8 for command output and text files on Windows ([#216](https://github.com/arcade-agent/arcade-agent/issues/216)) ([4e907f0](https://github.com/arcade-agent/arcade-agent/commit/4e907f068d8898b173d69ea1e7be7ab191390d63))
+* **parsers:** link file-level uses and stop binding by last name ([#217](https://github.com/arcade-agent/arcade-agent/issues/217)) ([f5e22f1](https://github.com/arcade-agent/arcade-agent/commit/f5e22f19d5026e585d28373c474591866bfb0078))
+* **release:** untrack reusable workflow from release-please to fix GITHUB_TOKEN tree error ([#213](https://github.com/arcade-agent/arcade-agent/issues/213)) ([45991fe](https://github.com/arcade-agent/arcade-agent/commit/45991feb3f051a01043528c4d8ff5fe9f403cab1))
+
+
+### Documentation
+
+* add parser-authoring guide ([#144](https://github.com/arcade-agent/arcade-agent/issues/144)) ([#209](https://github.com/arcade-agent/arcade-agent/issues/209)) ([099c3b2](https://github.com/arcade-agent/arcade-agent/commit/099c3b2b0782b72e0c0f5f80ae5b22374c15aa48))
+* add TensorBlock MCP Index badge ([#212](https://github.com/arcade-agent/arcade-agent/issues/212)) ([df5bf4a](https://github.com/arcade-agent/arcade-agent/commit/df5bf4abfb9455c4b32b3909ef6bab54b0d1df6a))
+
 ## [0.7.0](https://github.com/arcade-agent/arcade-agent/compare/v0.6.0...v0.7.0) (2026-12-13)
 
 
