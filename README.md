@@ -354,6 +354,22 @@ arcade-guard preview . --from api --to store     # WOULD VIOLATE
 arcade-guard check . --fail-on error             # exit 1 on FAIL
 ```
 
+Run `arcade-guard check . --spec-drift` when you write or change a spec and
+whenever you regenerate a baseline. This checks the current checkout, so run
+it on the commit you want to validate. Add `--json` or call
+`check_architecture(..., spec_drift=True)` to read `spec_drift.rules`.
+Each explicit `allow` or `forbid` rule gets one status.
+
+- `holds` means both endpoints match components with mapped entities and the
+  rule is satisfied. An `allow` exempts a dependency from layer order without
+  requiring that dependency or overriding a `forbid`.
+- `already-violated` lists forbidden dependencies present at this commit, with
+  fully qualified source and target names and the relation for each edge.
+- `vacuous` means at least one endpoint matches no component with mapped
+  entities. Check the path globs, component names and layers.
+
+This report leaves the conformance verdict, exit code and audit log format unchanged.
+
 Audit logging is opt-in and local. Set `ARCADE_GUARD_AUDIT_LOG` for MCP/tool
 calls, or pass `--audit-log <path>` to `propose`, `preview`, `check`, or
 `remediate`:
