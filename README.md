@@ -57,6 +57,24 @@ metrics = compute_metrics(arch, graph)
 visualize(repo.name, repo.version, graph, arch, smells, output="report.html")
 ```
 
+To check **Logical Coupling** in a local checkout, pass the directory you
+parsed. This opt-in Python check reads at most 100 first-parent commits from
+HEAD by default. It follows Git-detected renames and maps files to their
+current components. Use a graph from the same checkout.
+
+```python
+notes = []
+smells = detect_smells(arch, graph, include_history=True, source_path=str(repo.path),
+                       max_commits=100, notes=notes)
+```
+
+Two components with no direct dependency in either direction are reported
+when they change together in at least three commits and at least 80% of the
+less frequently changed component's commits. Each component counts once per
+commit. These are review hints and do not lower quality scores. A shallow
+clone (including the default URL ingest), missing repository or empty history
+leaves snapshot results intact and adds a note (logged if `notes` is omitted).
+
 For async applications, the one-call `analyze` tool keeps the event loop
 responsive by running the sequential analysis stages in a worker thread
 (other sync MCP tools still run inline on the event loop):
