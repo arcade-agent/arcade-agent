@@ -488,17 +488,19 @@ def _build_server():  # type: ignore[no-untyped-def]
         dep_graph: str,
         use_llm: bool = False,
         max_tokens: int | None = None,
+        types: list[str] | None = None,
     ) -> str:
         """Detect architectural anti-patterns.
 
-        Finds dependency cycles, concern overload, scattered functionality,
-        and link overload.
+        Finds cycles, concern and coupling problems, unused components,
+        delegation, size outliers, fragmentation and unstable dependencies.
 
         Args:
             architecture: Session ID from a previous 'recover' call.
             dep_graph: Session ID from a previous 'parse' call.
             use_llm: Use LLM for deeper semantic analysis (default False).
             max_tokens: Optional token budget for the response.
+            types: Smell names to include (e.g. ["Unstable Dependency"]). Defaults to all.
         """
         from arcade_agent.tools.detect_smells import detect_smells as _detect
 
@@ -508,6 +510,7 @@ def _build_server():  # type: ignore[no-untyped-def]
             architecture=arch_obj,
             dep_graph=graph_obj,
             use_llm=use_llm,
+            types=types,
         )
         result = serialize_result(smells)
         sid = _store(smells, "SmellList")

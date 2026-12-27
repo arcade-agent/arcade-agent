@@ -76,7 +76,7 @@ print(len(result.architecture.components), len(result.smells))
 | `ingest` | Clone/load source code, detect versions, discover files; `ref=` materialises a specific commit/tag/branch without touching the working tree |
 | `parse` | Parse source → DependencyGraph via tree-sitter |
 | `recover` | Recover architecture (PKG, WCA, ACDC, ARC, LIMBO) |
-| `detect_smells` | Find dependency cycles, concern overload, scattered functionality, link overload (heuristic or LLM-powered) |
+| `detect_smells` | Detect architectural smells or select [specific checks](#structural-smell-checks) by name |
 | `compute_metrics` | Calculate RCI, TurboMQ, connectivity metrics |
 | `compare` | Component-match comparison across versions (Jaccard over a one-to-one matching; not the published a2a) |
 | `changelog_architecture` | Architectural changelog between two versions: components added/removed/renamed/rewritten/split/merged, entities that changed component, smell and metric deltas |
@@ -96,6 +96,25 @@ print(len(result.architecture.components), len(result.smells))
 | `remediate` | Ranked fixes that restore conformance |
 
 Plus two session helpers — `get_full_result` and `list_sessions` — for a total of 24 MCP tools.
+
+## Structural smell checks
+
+Python and MCP callers can select checks by their exact names, for example
+`detect_smells(arch, graph, types=["Dependency Cycle", "Unstable Dependency"])`.
+Omit `types` to run all snapshot checks. An empty list runs none. A structural-only
+selection skips LLM analysis even when `use_llm=True`.
+
+| Review candidate | Evidence in the recovered architecture |
+| --- | --- |
+| Sloppy Delegation | At least 4 cross-component call edges, ≥80% to one peer, at most 1 internal edge. Imports alone cannot establish delegation. |
+| Functionality Overload | More than 3 times the median number of entities per component. |
+| Lego Syndrome | A connected group of at least 3 components, each with fewer than 3 entities and more distinct neighbors than the graph median. |
+| Unstable Dependency | A dependency pointing to a component with strictly higher `fan-out / (fan-in + fan-out)`, counting distinct component edges ([Arcelli Fontana et al., Arcan, 2017](https://doi.org/10.1109/ICSAW.2017.16)). |
+
+These four findings are advisory. They appear in reports and count toward the
+guard's raw `max_new_smells` budget, so refresh that baseline when upgrading.
+They do not penalize quality scores or trigger `--fail-on-smell-regression`.
+The [lab](docs/ECSA_2017_SMELLS_LAB.md) covers the full set of checks.
 
 ## Balanced Architecture Score
 
@@ -539,7 +558,7 @@ arcade-agent ports and extends the capabilities of the original [ARCADE](https:/
 | Feature | Status | Details |
 |---------|--------|---------|
 | 5 recovery algorithms (PKG, WCA, ACDC, ARC, LIMBO) | Done | Package-based, weighted clustering, pattern-based, LLM concern-based, information-theoretic |
-| 5 smell types (BDC, BCO, SPF, BUO, Unused Component) | Done | Heuristic + LLM-powered detection |
+| 9 snapshot smell types | Done | [Structural checks](#structural-smell-checks) and optional LLM concern detection |
 | 6 quality metrics | Done | RCI, TurboMQ, BasicMQ, IntraConnectivity, InterConnectivity, TwoWayPairRatio |
 | Balanced architecture score | Done | Derived reporting score combining core metrics, principle signals, and smell burden |
 | Component-match comparison | Done | Hungarian algorithm on Jaccard similarity (the published a2a, based on transform operations, is not implemented) |

@@ -14,6 +14,10 @@ class SmellType(str, Enum):
     CONCERN_OVERLOAD = "Concern Overload"
     SCATTERED_FUNCTIONALITY = "Scattered Parasitic Functionality"
     LINK_OVERLOAD = "Link/Upstream Overload"
+    SLOPPY_DELEGATION = "Sloppy Delegation"
+    FUNCTIONALITY_OVERLOAD = "Functionality Overload"
+    LEGO_SYNDROME = "Lego Syndrome"
+    UNSTABLE_DEPENDENCY = "Unstable Dependency"
     UNUSED_COMPONENT = "Unused Component"
 
 

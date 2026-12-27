@@ -10,29 +10,40 @@ from arcade_agent.algorithms.concern import (
 )
 from arcade_agent.algorithms.cycles import detect_dependency_cycles
 from arcade_agent.algorithms.smells import SmellInstance, SmellType
+from arcade_agent.algorithms.structural_smells import (
+    detect_functionality_overload,
+    detect_lego_syndrome,
+    detect_sloppy_delegation,
+    detect_unstable_dependency,
+)
 from arcade_agent.parsers.graph import DependencyGraph
 from arcade_agent.tools.registry import tool
 
 
 @tool(
     name="detect_smells",
-    description="Detect architectural anti-patterns: dependency cycles, concern overload, "
-    "scattered functionality, link overload, and unused components.",
+    description="Detect architectural anti-patterns, optionally selecting smell types by name.",
 )
 def detect_smells(
     architecture: Architecture,
     dep_graph: DependencyGraph,
     use_llm: bool = False,
+    *,
+    types: list[str] | None = None,
 ) -> list[SmellInstance]:
     """Detect architectural smells in the recovered architecture.
 
-    Detects five smell types:
+    Detects these smell types:
     1. Dependency Cycle (BDC): SCC-based cycle detection (always algorithmic)
     2. Concern Overload (BCO): Component covers too many concerns
     3. Scattered Parasitic Functionality (SPF): Concern scattered across components
     4. Link/Upstream Overload (BUO): Heavily depended-on components (always algorithmic)
     5. Unused Component: Components with no incoming or outgoing component-level
        dependencies (always algorithmic)
+    6. Sloppy Delegation: Calls concentrated on one peer with little internal activity
+    7. Functionality Overload: Component size well above the median
+    8. Lego Syndrome: Clusters of small, highly coupled components
+    9. Unstable Dependency: Dependencies pointing toward higher instability
 
     When ``use_llm=True``, smell types 2 and 3 are detected by sending the
     architecture to Claude CLI for semantic analysis instead of using
@@ -43,14 +54,20 @@ def detect_smells(
         architecture: The recovered architecture.
         dep_graph: The dependency graph.
         use_llm: Use Claude CLI for concern-based smell detection (default: False).
+        types: Exact SmellType values to include, e.g. ["Unstable Dependency"].
+            None runs all checks. An empty list runs none.
 
     Returns:
         List of SmellInstance objects.
     """
+    selected = set(SmellType) if types is None else {SmellType(t) for t in types}
     smells: list[SmellInstance] = []
 
     # 1. Dependency Cycles (always algorithmic)
-    cycles = detect_dependency_cycles(architecture, dep_graph)
+    cycles = (
+        detect_dependency_cycles(architecture, dep_graph)
+        if SmellType.DEPENDENCY_CYCLE in selected else []
+    )
     for cycle in cycles:
         if len(cycle) >= 5:
             severity = "high"
@@ -81,7 +98,7 @@ def detect_smells(
         ))
 
     # 2 & 3. Concern Overload + Scattered Functionality
-    if use_llm:
+    if use_llm and selected & {SmellType.CONCERN_OVERLOAD, SmellType.SCATTERED_FUNCTIONALITY}:
         llm_smells = detect_concerns_llm(architecture, dep_graph)
         for item in llm_smells:
             smell_type_str = item["smell_type"]
@@ -90,6 +107,8 @@ def detect_smells(
                 smell_type = SmellType.SCATTERED_FUNCTIONALITY
             else:
                 smell_type = SmellType.CONCERN_OVERLOAD
+            if smell_type not in selected:
+                continue
 
             smells.append(SmellInstance(
                 smell_type=smell_type,
@@ -99,9 +118,12 @@ def detect_smells(
                 explanation=item["explanation"],
                 suggestion=item["suggestion"],
             ))
-    else:
+    elif not use_llm:
         # Heuristic: Concern Overload
-        overloads = detect_concern_overload(architecture, dep_graph)
+        overloads = (
+            detect_concern_overload(architecture, dep_graph)
+            if SmellType.CONCERN_OVERLOAD in selected else []
+        )
         for overload in overloads:
             if overload.get("coverage_status") == "insufficient":
                 languages = ", ".join(overload["incomplete_call_languages"])
@@ -149,7 +171,10 @@ def detect_smells(
             ))
 
         # Heuristic: Scattered Parasitic Functionality
-        scattered = detect_scattered_functionality(architecture, dep_graph)
+        scattered = (
+            detect_scattered_functionality(architecture, dep_graph)
+            if SmellType.SCATTERED_FUNCTIONALITY in selected else []
+        )
         for item in scattered:
             sample_entities = ", ".join(
                 match["entity"] for match in item["evidence"][:5]
@@ -182,7 +207,10 @@ def detect_smells(
             ))
 
     # 4. Link/Upstream Overload (always algorithmic)
-    link_overloads = detect_link_overload(architecture, dep_graph)
+    link_overloads = (
+        detect_link_overload(architecture, dep_graph)
+        if SmellType.LINK_OVERLOAD in selected else []
+    )
     for item in link_overloads:
         smells.append(SmellInstance(
             smell_type=SmellType.LINK_OVERLOAD,
@@ -203,8 +231,21 @@ def detect_smells(
             ),
         ))
 
+    for kind, detector in (
+        (SmellType.SLOPPY_DELEGATION, detect_sloppy_delegation),
+        (SmellType.FUNCTIONALITY_OVERLOAD, detect_functionality_overload),
+        (SmellType.LEGO_SYNDROME, detect_lego_syndrome),
+        (SmellType.UNSTABLE_DEPENDENCY, detect_unstable_dependency),
+    ):
+        if kind in selected:
+            smells.extend(detector(architecture, dep_graph))
+
     # 5. Unused Component (always algorithmic)
-    for comp_name in detect_unused_components(architecture, dep_graph):
+    unused = (
+        detect_unused_components(architecture, dep_graph)
+        if SmellType.UNUSED_COMPONENT in selected else []
+    )
+    for comp_name in unused:
         smells.append(SmellInstance(
             smell_type=SmellType.UNUSED_COMPONENT,
             severity="low",
