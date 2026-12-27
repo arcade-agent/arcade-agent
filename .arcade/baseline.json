@@ -1,6 +1,6 @@
 {
   "algorithm": "pkg",
-  "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (13 entities reassigned).",
+  "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (14 entities reassigned).",
   "metadata": {
     "analysis_profile": "arcade-self-dogfood-v1",
     "scoring_smells": [
@@ -187,6 +187,7 @@
       "responsibility": "Entities in parsers",
       "entities": [
         "arcade_agent.algorithms.conformance.component_edges",
+        "arcade_agent.algorithms.conformance.spec_drift",
         "arcade_agent.algorithms.l2_eligibility.is_l2_eligible",
         "arcade_agent.models.graph",
         "arcade_agent.parsers.base.LanguageParser",
@@ -315,19 +316,19 @@
     }
   ],
   "metrics": {
-    "RCI": 0.5477,
-    "TurboMQ": 5.1909,
-    "BasicMQ": 0.3993,
+    "RCI": 0.5499,
+    "TurboMQ": 5.1948,
+    "BasicMQ": 0.3996,
     "IntraConnectivity": 0.1039,
-    "InterConnectivity": 0.0365,
+    "InterConnectivity": 0.0364,
     "TwoWayPairRatio": 0.0,
-    "DependencyHealth": 0.9799,
-    "ComponentBalance": 0.3981,
+    "DependencyHealth": 0.98,
+    "ComponentBalance": 0.3974,
     "HubBalance": 0.4167,
     "BoundaryClarity": 0.9295,
     "DependencyDistribution": 0.6154,
     "SmellDiscipline": 0.9308,
-    "PrincipleAlignmentScore": 0.8321,
-    "BalancedArchitectureScore": 0.6565
+    "PrincipleAlignmentScore": 0.832,
+    "BalancedArchitectureScore": 0.6569
   }
 }
