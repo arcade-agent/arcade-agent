@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from arcade_agent import __version__
 from arcade_agent.algorithms import conformance as c
 from arcade_agent.parsers.graph import DependencyGraph
 from arcade_agent.tools.registry import tool
@@ -254,6 +255,7 @@ def _check_architecture_result(
     language: str | None = None,
     use_cache: bool = True,
     baseline_num_smells: int | None = None,
+    spec_drift: bool = False,
 ) -> dict[str, Any]:
     spec = c.load_spec(find_spec(source_path, spec_path))
     graph, mapping, edges, violations, not_evaluated = _evaluate(
@@ -263,7 +265,7 @@ def _check_architecture_result(
     sizes: dict[str, int] = {}
     for comp in mapping.values():
         sizes[comp] = sizes.get(comp, 0) + 1
-    return {
+    result: dict[str, Any] = {
         "verdict": c.verdict(violations),
         "errors": errors,
         "warnings": len(violations) - errors,
@@ -278,6 +280,13 @@ def _check_architecture_result(
         "spec_coverage": c.spec_coverage(mapping),
         "budgets_not_evaluated": not_evaluated,
     }
+    if spec_drift:
+        result["spec_drift"] = {
+            "analyzer_version": __version__,
+            "schema_version": "1.0",
+            "rules": c.spec_drift(spec, graph, mapping),
+        }
+    return result
 
 
 @tool(
@@ -293,6 +302,7 @@ def check_architecture(
     language: str | None = None,
     use_cache: bool = True,
     baseline_num_smells: int | None = None,
+    spec_drift: bool = False,
 ) -> dict[str, Any]:
     """Check an implementation against its intended architecture.
 
@@ -304,6 +314,7 @@ def check_architecture(
         use_cache: Reuse the parse cache when parsing.
         baseline_num_smells: Smell count of the accepted baseline, which enables
             the ``max_new_smells`` budget.
+        spec_drift: Include per-rule status and offending entity edges in ``spec_drift``.
 
     Returns:
         Verdict, error/warning counts, violations, component edges, the
@@ -311,7 +322,7 @@ def check_architecture(
         (the fraction of entities the spec maps to a component).
     """
     result = _check_architecture_result(
-        source_path, spec_path, dep_graph, language, use_cache, baseline_num_smells
+        source_path, spec_path, dep_graph, language, use_cache, baseline_num_smells, spec_drift
     )
     _record_audit_event(
         "check_architecture",
