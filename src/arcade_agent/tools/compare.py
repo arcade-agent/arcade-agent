@@ -4,6 +4,7 @@ from typing import Any
 
 from arcade_agent.algorithms.architecture import Architecture
 from arcade_agent.algorithms.matching import compute_matched_similarity, match_components
+from arcade_agent.algorithms.metrics import a2a
 from arcade_agent.algorithms.provenance import classify_structural_changes, structural_dict
 from arcade_agent.tools.registry import tool
 
@@ -28,7 +29,8 @@ def compare(
         arch_b: Target architecture (e.g., version N+1).
 
     Returns:
-        Dict with overall similarity, component matches, the provenance-derived
+        Dict with overall Jaccard similarity, a2a distance in operations,
+        component matches, the provenance-derived
         ``structural`` classification (see ``structural_dict``), and summary
         stats. ``matches`` is the raw 1:1 Hungarian view and is kept as-is for
         similarity scoring; ``structural`` is the accurate split/merge-aware
@@ -47,6 +49,7 @@ def compare(
 
     return {
         "overall_similarity": overall_similarity,
+        "a2a_distance": a2a(arch_a, arch_b),
         "matches": matches,
         "structural": structural_dict(changes),
         "summary": {

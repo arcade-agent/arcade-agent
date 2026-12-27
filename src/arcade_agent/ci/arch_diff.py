@@ -14,12 +14,16 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from arcade_agent import __version__
 from arcade_agent.algorithms.architecture import Architecture
 from arcade_agent.algorithms.coupling import compute_balanced_scores, graph_quality_context
 from arcade_agent.algorithms.metrics import MetricResult
 from arcade_agent.algorithms.provenance import classify_structural_changes
 from arcade_agent.algorithms.smells import SmellInstance
-from arcade_agent.ci.compare_baseline import _graph_quality_warning_lines
+from arcade_agent.ci.compare_baseline import (
+    _analyzer_version_delta_note,
+    _graph_quality_warning_lines,
+)
 from arcade_agent.ci.graph_filter import (
     SELF_DOGFOOD_PROFILE,
     _filter_non_architectural_entities,
@@ -140,6 +144,8 @@ def build_report(
             f"{_delta(num_components - baseline_components)} |"
         )
         lines.append(f"| Similarity | — | {similarity:.2f} | — |")
+        if "a2a_distance" in drift:
+            lines.append(f"| a2a distance (operations) | — | {drift['a2a_distance']:.0f} | — |")
 
         preferred_metrics = (
             "BalancedArchitectureScore",
@@ -380,6 +386,7 @@ def main(argv: list[str] | None = None) -> None:
 
     # 2. Recover
     current = recover(graph, algorithm="pkg")
+    current.metadata.update(analyzer_version=__version__, schema_version="1.0")
     if args.filter_non_architectural_helpers:
         current.metadata["analysis_profile"] = SELF_DOGFOOD_PROFILE
 
@@ -394,6 +401,12 @@ def main(argv: list[str] | None = None) -> None:
         current_profile = current.metadata.get("analysis_profile")
         if baseline_profile == current_profile:
             drift = compare(baseline, current)
+            baseline_note = _analyzer_version_delta_note(baseline.metadata, current.metadata)
+            if baseline.metadata.get("schema_version") != current.metadata["schema_version"]:
+                schema_note = "Baseline schema version missing or different. Compare with care."
+                baseline_note = f"{baseline_note or ''} {schema_note}".strip()
+            if baseline_note:
+                baseline_note = baseline_note.removeprefix("> ")
         else:
             baseline_note = (
                 "Baseline comparison skipped because the stored baseline uses "

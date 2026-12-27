@@ -1161,6 +1161,7 @@ def build_comment(
             lines.append("|--------|-------|")
             similarity = a2a_result["overall_similarity"]
             lines.append(f"| Component-match similarity | **{similarity:.4f}** |")
+            lines.append(f"| a2a distance (operations) | **{a2a_result['a2a_distance']:.0f}** |")
             lines.append(f"| Matched Components | {summary['total_matches']} |")
             lines.append(f"| Components Added | {summary['components_added']} |")
             lines.append(f"| Components Removed | {summary['components_removed']} |")
@@ -1435,7 +1436,8 @@ def main() -> None:
         a2a_result = _run_a2a_comparison(baseline, current)
         if a2a_result:
             summary = a2a_result["summary"]
-            print(f"  A2A Similarity: {a2a_result['overall_similarity']:.4f}")
+            print(f"  Component-match similarity: {a2a_result['overall_similarity']:.4f}")
+            print(f"  a2a distance (operations): {a2a_result['a2a_distance']:.0f}")
             print(
                 f"  Components:  {summary['arch_a_components']} → "
                 f"{summary['arch_b_components']} "

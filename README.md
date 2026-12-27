@@ -78,7 +78,7 @@ print(len(result.architecture.components), len(result.smells))
 | `recover` | Recover architecture (PKG, WCA, ACDC, ARC, LIMBO) |
 | `detect_smells` | Find dependency cycles, concern overload, scattered functionality, link overload (heuristic or LLM-powered) |
 | `compute_metrics` | Calculate RCI, TurboMQ, connectivity metrics |
-| `compare` | Component-match comparison across versions (Jaccard over a one-to-one matching; not the published a2a) |
+| `compare` | Component-match similarity (Jaccard) and a2a distance (minimum transform operations) |
 | `changelog_architecture` | Architectural changelog between two versions: components added/removed/renamed/rewritten/split/merged, entities that changed component, smell and metric deltas |
 | `visualize` | Generate HTML reports, DOT, Mermaid, JSON, RSF, SARIF |
 | `query` | Explore recovered architecture interactively |
@@ -504,7 +504,7 @@ history, or a profile mismatch skips the check with a warning and exits 0.
 ### PR Comment Format
 
 The action posts a comment with:
-- **Drift table** — component count, similarity score, balanced score, principle alignment, RCI, TurboMQ, and supporting metric deltas
+- **Drift table** — component count, similarity score, a2a distance, balanced score, principle alignment, RCI, TurboMQ, and supporting metric deltas
 - **Changes** — added/removed components, entity movements, splits/merges
 - **Smells** — dependency cycles, concern overload, scattered functionality
 
@@ -542,7 +542,9 @@ arcade-agent ports and extends the capabilities of the original [ARCADE](https:/
 | 5 smell types (BDC, BCO, SPF, BUO, Unused Component) | Done | Heuristic + LLM-powered detection |
 | 6 quality metrics | Done | RCI, TurboMQ, BasicMQ, IntraConnectivity, InterConnectivity, TwoWayPairRatio |
 | Balanced architecture score | Done | Derived reporting score combining core metrics, principle signals, and smell burden |
-| Component-match comparison | Done | Hungarian algorithm on Jaccard similarity (the published a2a, based on transform operations, is not implemented) |
+| Component-match comparison | Done | Hungarian assignment on Jaccard similarity |
+| a2a distance | Done | Minimum transform count (`mto`) from [Behnamghader et al., EMSE 2017](https://doi.org/10.1007/s10664-016-9466-0). Identical partitions cost zero. |
+| MoJoFM | Done | Recovery effectiveness against ground truth, 0–100% ([Wen & Tzerpos, IWPC 2004](https://www.cs.yorku.ca/~bil/publications/mojofm.pdf)) |
 | Multi-language parsing | Done | Java, Python, C/C++, TypeScript/JavaScript, Go (full); Kotlin, Rust (structural); polyglot merge+relink via `languages=[...]` / `language="multi"` (cross-language edges within the JVM family only) |
 | 6 export formats | Done | HTML, DOT, JSON, RSF, Mermaid, SARIF |
 | LLM concern extraction | Done | Claude CLI for semantic BCO/SPF detection |
@@ -570,7 +572,7 @@ arcade-agent is a Python successor to the original [ARCADE Core](https://github.
 | LIMBO algorithm | Full | Done (LLM-powered) | Uses Claude CLI concern vectors + size-weighted JS divergence |
 | ARC algorithm | Full (concern-based) | Done (LLM-powered) | Uses Claude CLI concern vectors + JS divergence instead of MALLET topics |
 | Topic modeling (MALLET) | Full (50 topics, 250 iterations) | LLM-based | arcade-agent uses Claude CLI instead of MALLET for semantic concern analysis |
-| Evolution metrics (A2A cost, CVG) | MCFP-based movement cost, coverage | Basic Jaccard comparison | Core computes actual entity movement costs and bidirectional coverage |
+| Evolution metrics (A2A cost, CVG) | MCFP-based movement cost, coverage | a2a distance and Jaccard comparison | Bidirectional coverage remains in Core |
 | Multi-version batch analysis | VersionMap, VersionTree, batch processing | Single-pair compare | Core can process entire version histories and track trends |
 | Stopping/serialization criteria | 3 stopping + 4 serialization strategies | Hardcoded target cluster count | Flexible termination (no-orphans, size-fraction) would improve clustering |
 | Similarity measures | 11 (UEMNM, InfoLoss, WeightedJS, ARC variants) | 3 (JS, UEM, SCM) | More measures = better tuning per project type |
@@ -603,6 +605,33 @@ arcade-agent is a Python successor to the original [ARCADE Core](https://github.
   - [Java Structural Analysis Case Studies (Disruptor, HikariCP, Caffeine, Dataverse, parallel-collectors)](docs/case-studies/java-structural-case-studies.md)
 - **Coursework & Labs:** Use the offline 60–90 minute [ECSA 2017 Architectural Smells & Guardrails Lab](docs/ECSA_2017_SMELLS_LAB.md) for Software Architecture courses.
 - **Citation:** If you use `arcade-agent` in research or teaching, please cite it via GitHub's **Cite this repository** button or [`CITATION.cff`](CITATION.cff).
+
+### Comparing versions and benchmarking recovery
+
+`compare(a, b)["a2a_distance"]` and `arcade-arch-diff` report the minimum
+operation count used in the [a2a formula](https://behnamghader.net/publications/emparch_msr15.pdf#page=2),
+before conversion to a similarity percentage. Moving a shared entity costs
+one operation. Adding or removing an entity costs two, including moving it
+into or out of its component. Creating or deleting a component costs one.
+Renaming a component alone costs zero. The existing `overall_similarity`
+remains the mean Jaccard score.
+
+To benchmark recovery for an Observatory snapshot, run self-analysis once
+per algorithm against the same source and reference architecture:
+
+```bash
+for algo in pkg acdc; do
+  arcade-self-analysis --source /path/to/project --algorithm "$algo" \
+    --ground-truth reference.json --output-json "$algo.json" --output-html "$algo.html"
+done
+```
+
+Use the `save_architecture` JSON format for the reference, for example
+`{"components":[{"name":"Core","entities":["pkg.alpha.Item","pkg.beta.Item"]}]}`.
+Every recovered entity FQN must appear exactly once in the reference.
+Each result records the algorithm and `metrics.MoJoFM` (100 for an exact
+partition match). Omitting `--ground-truth` omits the metric. It does not
+affect the balanced score.
 
 ## Contributing
 
