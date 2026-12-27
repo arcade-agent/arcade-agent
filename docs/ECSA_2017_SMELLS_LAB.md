@@ -55,7 +55,7 @@ arcade-log-analysis-summary out_acdc.json
 
 ## Exercise 2: Detecting & Verifying ECSA 2017 Architectural Smells (25 minutes)
 
-`arcade-agent` currently implements **5 of the 11** smells from the ECSA 2017 architectural smell catalog (the remaining 6 are tracked in [#86](https://github.com/arcade-agent/arcade-agent/issues/86)):
+These snapshot checks cover part of the ECSA 2017 architectural smell catalog (see [#86](https://github.com/arcade-agent/arcade-agent/issues/86)):
 
 | Smell | Code | Detection Mechanism (Default Offline Mode) | Affects Quality Score? |
 | --- | --- | --- | --- |
@@ -74,6 +74,15 @@ arcade-log-analysis-summary out_acdc.json
 3. Propose a concrete, minimal refactoring plan for one verified smell without breaking public APIs.
 
 ---
+
+### Optional: Logical Coupling
+
+In a full Git checkout, run the [Python quick start](../README.md#quick-start)
+with `include_history=True` and `source_path=str(repo.path)`. Look for components
+without a direct dependency that changed together at least three times in the
+last 100 first-parent commits. Divide their shared commit count by the smaller
+of their individual counts. A ratio of at least 80% produces a non-scoring
+hint. Inspect the commits: do they reflect a shared contract or bulk edits?
 
 ## Exercise 3: Enforcing Architectural Intent with `arcade-guard` (20 minutes)
 
