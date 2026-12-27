@@ -575,6 +575,7 @@ def test_build_comment_new_components_agrees_with_components_added_count_for_a_s
     assert "| Components Added | 0 |" in comment
     assert "New components:" not in comment
     assert "| Splits | 1 |" in comment
+    assert "| a2a distance (operations) | **4** |" in comment
 
 
 def test_build_comment_does_not_report_a_rewritten_component_as_added_and_removed():

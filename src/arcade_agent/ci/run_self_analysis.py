@@ -16,10 +16,12 @@ from typing import Any
 
 from arcade_agent import __version__
 from arcade_agent.algorithms.coupling import compute_balanced_scores, graph_quality_context
+from arcade_agent.algorithms.metrics import MetricResult, mojofm
 from arcade_agent.algorithms.smells import SmellInstance
 from arcade_agent.ci.graph_filter import _filter_non_architectural_entities
 from arcade_agent.display import use_utf8_output
 from arcade_agent.exporters.json import build_component_summary, build_graph_summary
+from arcade_agent.serialization import load_architecture
 from arcade_agent.tools.compute_metrics import compute_metrics
 from arcade_agent.tools.detect_smells import detect_smells
 from arcade_agent.tools.ingest import ingest
@@ -99,6 +101,11 @@ def main() -> None:
         help="Architecture recovery algorithm (pkg, wca, acdc)",
     )
     parser.add_argument(
+        "--ground-truth",
+        type=Path,
+        help="Reference architecture JSON for MoJoFM, covering the same entities",
+    )
+    parser.add_argument(
         "--num-clusters",
         type=int,
         default=None,
@@ -174,6 +181,12 @@ def main() -> None:
         smells,
         metrics=metrics,
     )
+    if args.ground_truth is not None:
+        try:
+            reference, _ = load_architecture(args.ground_truth)
+            metrics.append(MetricResult("MoJoFM", mojofm(arch, reference)))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            parser.error(f"Invalid --ground-truth: {exc}")
 
     print("[5/5] Saving results...")
     source_summary = build_graph_summary(raw_graph)
