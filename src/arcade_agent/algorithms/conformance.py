@@ -25,13 +25,15 @@ verdict it gets after.
 
 import json
 import re
+from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import networkx as nx
 
-from arcade_agent.parsers.graph import DependencyGraph
+from arcade_agent.parsers.graph import DependencyGraph, Edge
 
 UNMAPPED = "(unmapped)"
 
@@ -243,6 +245,17 @@ def spec_coverage(entity_components: dict[str, str]) -> float:
     return mapped / total
 
 
+def _cross_component_edges(
+    dep_graph: DependencyGraph, entity_components: dict[str, str]
+) -> Iterator[tuple[str, str, Edge]]:
+    """Keep the same mapped edges for conformance counts and drift evidence."""
+    for edge in dep_graph.edges:
+        src = entity_components.get(edge.source)
+        dst = entity_components.get(edge.target)
+        if src and dst and src != dst and UNMAPPED not in (src, dst):
+            yield src, dst, edge
+
+
 def component_edges(
     dep_graph: DependencyGraph, entity_components: dict[str, str]
 ) -> dict[tuple[str, str], int]:
@@ -259,11 +272,7 @@ def component_edges(
         Map of ``(from_component, to_component)`` to edge count.
     """
     edges: dict[tuple[str, str], int] = {}
-    for edge in dep_graph.edges:
-        src = entity_components.get(edge.source)
-        dst = entity_components.get(edge.target)
-        if not src or not dst or src == dst or UNMAPPED in (src, dst):
-            continue
+    for src, dst, _ in _cross_component_edges(dep_graph, entity_components):
         edges[(src, dst)] = edges.get((src, dst), 0) + 1
     return edges
 
@@ -277,6 +286,46 @@ def _matches(spec: ArchitectureSpec, component: str, pattern: str) -> bool:
 
 def _is_allowed(spec: ArchitectureSpec, src: str, dst: str) -> bool:
     return any(_matches(spec, src, r.from_) and _matches(spec, dst, r.to) for r in spec.allow)
+
+
+def spec_drift(
+    spec: ArchitectureSpec, dep_graph: DependencyGraph, entity_components: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Report each explicit dependency rule against the current mapped entities.
+
+    An allow rule exempts matching edges from layer order. It neither requires an
+    edge nor cancels a forbid. Only forbidden edges can break an explicit rule.
+    """
+    present = set(entity_components.values()) - {UNMAPPED}
+    evidence: dict[tuple[str, str], list[Edge]] = defaultdict(list)
+    for src, dst, edge in _cross_component_edges(dep_graph, entity_components):
+        evidence[src, dst].append(edge)
+
+    report = []
+    for kind, rules in (("allow", spec.allow), ("forbid", spec.forbid)):
+        for rule in sorted(rules, key=lambda r: (r.from_, r.to, r.why)):
+            sources = {name for name in present if _matches(spec, name, rule.from_)}
+            targets = {name for name in present if _matches(spec, name, rule.to)}
+            status = "holds" if sources and targets else "vacuous"
+            broken = []
+            if kind == "forbid" and sources and targets:
+                broken = sorted(
+                    (e.source, e.target, e.relation)
+                    for (src, dst), edges in evidence.items()
+                    if src in sources and dst in targets
+                    for e in edges
+                )
+                if broken:
+                    status = "already-violated"
+            report.append({
+                "rule": kind, "from": rule.from_, "to": rule.to, "why": rule.why,
+                "status": status,
+                "edges": [
+                    {"from": source, "to": target, "relation": relation}
+                    for source, target, relation in broken
+                ],
+            })
+    return report
 
 
 def dependency_problems(spec: ArchitectureSpec, src: str, dst: str) -> list[Violation]:

@@ -64,6 +64,12 @@ def _render(cmd: str, result: dict[str, Any]) -> None:
         _print_violations(result["violations"])
         for note in result["budgets_not_evaluated"]:
             print(f"  (not evaluated: {note})")
+        if "spec_drift" in result:
+            print("Spec drift:")
+            for rule in result["spec_drift"]["rules"]:
+                print(f"  [{rule['status']}] {rule['rule']} {rule['from']} -> {rule['to']}")
+                for edge in rule["edges"]:
+                    print(f"    {edge['from']} -> {edge['to']} ({edge['relation']})")
     elif cmd == "remediate":
         if not result["actions"]:
             print("Nothing to fix: the code conforms to the spec.")
@@ -116,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--language", default=None, help="Language (auto-detect if omitted)")
     sp.add_argument("--fail-on", choices=["error", "never"], default="error")
     sp.add_argument("--no-cache", action="store_true", help="Ignore the parse cache")
+    sp.add_argument("--spec-drift", action="store_true", help="Show rule status and broken edges")
 
     sp = add("remediate", "Ranked fixes to restore conformance")
     sp.add_argument("--audit-log", default=None, help=audit_log_help)
@@ -134,7 +141,8 @@ def main(argv: list[str] | None = None) -> int:
             result = guard.preview_impact(args.frm, args.to, args.source, args.spec)
         elif args.cmd == "check":
             result = guard.check_architecture(
-                args.source, args.spec, language=args.language, use_cache=not args.no_cache
+                args.source, args.spec, language=args.language, use_cache=not args.no_cache,
+                spec_drift=args.spec_drift,
             )
         else:
             result = guard.remediate(args.source, args.spec, language=args.language)

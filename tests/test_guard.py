@@ -11,6 +11,7 @@ import pytest
 import arcade_agent
 from arcade_agent.algorithms import conformance as c
 from arcade_agent.ci.guard_cli import main as guard_main
+from arcade_agent.parsers.graph import DependencyGraph, Edge
 from arcade_agent.tools import guard
 
 LAYERED_SPEC = {
@@ -222,6 +223,85 @@ def test_check_is_deterministic(project: Path) -> None:
     first = guard.check_architecture(str(project), use_cache=False)
     second = guard.check_architecture(str(project), use_cache=False)
     assert first == second
+
+
+def test_spec_drift_is_opt_in_and_all_rules_hold(project: Path) -> None:
+    plain = guard.check_architecture(str(project), use_cache=False)
+    assert "spec_drift" not in plain
+    result = guard.check_architecture(str(project), use_cache=False, spec_drift=True)
+    drift = result.pop("spec_drift")
+    assert result == plain
+    assert drift["schema_version"] == "1.0"
+    assert drift["analyzer_version"] == arcade_agent.__version__
+    # The service is allowed to use the domain but need not do so.
+    assert [r["status"] for r in drift["rules"]] == ["holds"] * 6
+
+
+def test_spec_drift_missing_components_and_empty_spec(project: Path) -> None:
+    data = dict(LAYERED_SPEC, allow=[{"from": "missing", "to": "domain"}])
+    (project / "app/store/orders_store.py").unlink()
+    path = project / guard.SPEC_FILENAME
+    path.write_text(json.dumps(data))
+    result = guard.check_architecture(str(project), use_cache=False, spec_drift=True)
+    assert [r["status"] for r in result["spec_drift"]["rules"]] == ["vacuous"] * 3
+    path.write_text("{}")
+    empty = guard.check_architecture(str(project), use_cache=False, spec_drift=True)
+    assert empty["spec_drift"]["rules"] == []
+
+
+def test_spec_drift_sorted_evidence_respects_component_boundaries(
+    spec: c.ArchitectureSpec,
+) -> None:
+    spec.allow = []
+    spec.forbid = [c.DependencyRule("a*", "{api,store}"), c.DependencyRule("*", "service")]
+    mapping = {"api.B": "api", "api.A": "api", "store.S": "store", "other": c.UNMAPPED}
+    graph = DependencyGraph(edges=[
+        Edge("api.B", "store.S", "calls"),
+        Edge("api.A", "api.B", "uses"),
+        Edge("api.A", "store.S", "uses"),
+        Edge("api.A", "other", "uses"),
+    ])
+    rules = c.spec_drift(spec, graph, mapping)
+    assert [r["from"] for r in rules] == ["*", "a*"]
+    assert rules[1]["edges"] == [
+        {"from": "api.A", "to": "store.S", "relation": "uses"},
+        {"from": "api.B", "to": "store.S", "relation": "calls"},
+    ]
+    graph.edges.reverse()
+    spec.forbid.reverse()
+    assert json.dumps(c.spec_drift(spec, graph, mapping)) == json.dumps(rules)
+
+
+def test_spec_drift_allow_does_not_cancel_forbid(spec: c.ArchitectureSpec) -> None:
+    spec.allow = [c.DependencyRule("store", "service")]
+    spec.forbid = [c.DependencyRule("infrastructure", "service")]
+    graph = DependencyGraph(edges=[Edge("store.S", "service.C", "uses")])
+    rules = c.spec_drift(spec, graph, {"store.S": "store", "service.C": "service"})
+    assert [(r["rule"], r["status"]) for r in rules] == [
+        ("allow", "holds"), ("forbid", "already-violated"),
+    ]
+    problems = c.dependency_problems(spec, "store", "service")
+    assert [p.rule for p in problems] == ["forbidden-dependency"]
+
+
+def test_cli_spec_drift_reports_existing_failure_without_changing_gate(
+    project: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    (project / "app/api/orders_api.py").write_text(SHORTCUT_API)
+    args = ["check", str(project), "--spec-drift", "--no-cache"]
+    assert guard_main([*args, "--json"]) == 1
+    result = json.loads(capsys.readouterr().out)
+    broken = [r for r in result["spec_drift"]["rules"] if r["status"] == "already-violated"]
+    assert len(broken) == 1
+    assert broken[0]["from"] == "presentation"
+    assert broken[0]["to"] == "infrastructure"
+    assert broken[0]["edges"]
+    assert all(edge["to"] == "app.store.orders_store.OrdersStore" for edge in broken[0]["edges"])
+    assert guard_main([*args, "--fail-on", "never"]) == 0
+    text = capsys.readouterr().out
+    assert "already-violated" in text
+    assert "app.store.orders_store.OrdersStore" in text
+
 
 @pytest.mark.parametrize(
     ("violations", "expected"),
@@ -525,6 +605,16 @@ def test_mcp_returns_spec_errors_as_data(tmp_path: Path) -> None:
     )
     blocks = content[0] if isinstance(content, tuple) else content
     assert "No architecture spec" in json.loads(blocks[0].text)["error"]
+
+
+def test_mcp_check_includes_requested_spec_drift(project: Path) -> None:
+    pytest.importorskip("mcp", reason="mcp extra not installed")
+    from arcade_agent.tools.adapters.mcp import get_server
+
+    args = {"source_path": str(project), "spec_drift": True}
+    content = asyncio.run(get_server().call_tool("check_architecture", args))
+    blocks = content[0] if isinstance(content, tuple) else content
+    assert len(json.loads(blocks[0].text)["spec_drift"]["rules"]) == 6
 
 
 def test_audit_helper_appends_utf8_jsonl_and_creates_parent_directories(tmp_path: Path) -> None:

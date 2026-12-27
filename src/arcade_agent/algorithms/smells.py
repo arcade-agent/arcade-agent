@@ -19,6 +19,7 @@ class SmellType(str, Enum):
     LEGO_SYNDROME = "Lego Syndrome"
     UNSTABLE_DEPENDENCY = "Unstable Dependency"
     UNUSED_COMPONENT = "Unused Component"
+    LOGICAL_COUPLING = "Logical Coupling"
 
 
 @dataclass

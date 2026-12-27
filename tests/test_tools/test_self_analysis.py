@@ -125,6 +125,7 @@ def test_run_self_analysis_writes_balanced_scores(tmp_path, monkeypatch):
     assert payload["analyzer_version"] == __version__
     assert payload["analyzer_version"]
     assert payload["schema_version"] == "1.0"
+    assert "MoJoFM" not in payload["metrics"]
     assert output_html.exists()
     assert set(payload["derived_metrics"]) == {
         "DependencyHealth",
@@ -150,6 +151,31 @@ def test_run_self_analysis_writes_balanced_scores(tmp_path, monkeypatch):
     assert set(payload["score_drivers"]) == {"risks", "strengths"}
     assert "graph_metadata" not in payload
     assert payload["graph_quality"] is None
+
+
+@pytest.mark.parametrize(("algorithm", "score"), [("pkg", 0.0), ("acdc", 100.0)])
+def test_ground_truth_scores_the_selected_recovery(tmp_path, monkeypatch, algorithm, score):
+    # PKG splits these two modules while ACDC groups orphans by package.
+    source = tmp_path / "project"
+    package = source / "pkg"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("")
+    (package / "alpha.py").write_text("class Item:\n    pass\n")
+    (package / "beta.py").write_text("class Item:\n    pass\n")
+    truth = tmp_path / "reference.json"
+    truth.write_text(json.dumps({"components": [
+        {"name": "Both", "entities": ["pkg.alpha.Item", "pkg.beta.Item"]},
+    ]}))
+    output = tmp_path / "results.json"
+    monkeypatch.setattr(sys, "argv", [
+        "arcade-self-analysis", "--source", str(source), "--algorithm", algorithm,
+        "--ground-truth", str(truth), "--output-json", str(output),
+        "--output-html", str(tmp_path / "report.html"),
+    ])
+    run_self_analysis_main()
+    payload = json.loads(output.read_text())
+    assert payload["algorithm"] == algorithm
+    assert payload["metrics"]["MoJoFM"] == score
 
 
 def test_run_self_analysis_keeps_registration_like_helpers_by_default(tmp_path, monkeypatch):

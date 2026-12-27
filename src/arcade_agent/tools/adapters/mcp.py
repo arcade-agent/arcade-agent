@@ -1040,6 +1040,7 @@ def _build_server():  # type: ignore[no-untyped-def]
         dep_graph: str | None = None,
         language: str | None = None,
         max_tokens: int | None = None,
+        spec_drift: bool = False,
     ) -> str:
         """Call AFTER a change: does the code still conform to its architecture?
 
@@ -1053,12 +1054,14 @@ def _build_server():  # type: ignore[no-untyped-def]
             dep_graph: Optional session ID from 'parse' to skip re-parsing.
             language: Language to parse when dep_graph is omitted (auto if None).
             max_tokens: Optional token budget for the response.
+            spec_drift: Include per-rule status and offending entity edges.
         """
         from arcade_agent.tools.guard import check_architecture as _check
 
         graph_obj = _resolve(dep_graph, "DependencyGraph") if dep_graph else None
         result = _guarded(
-            _check, source_path, spec_path, dep_graph=graph_obj, language=language
+            _check, source_path, spec_path, dep_graph=graph_obj, language=language,
+            spec_drift=spec_drift,
         )
         return json.dumps(_apply_budget(result, max_tokens), indent=2)
 

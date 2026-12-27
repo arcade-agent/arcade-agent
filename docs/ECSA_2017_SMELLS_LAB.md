@@ -80,6 +80,15 @@ These snapshot checks include smells from the ECSA 2017 catalog ([#86](https://g
 
 ---
 
+### Optional: Logical Coupling
+
+In a full Git checkout, run the [Python quick start](../README.md#quick-start)
+with `include_history=True` and `source_path=str(repo.path)`. Look for components
+without a direct dependency that changed together at least three times in the
+last 100 first-parent commits. Divide their shared commit count by the smaller
+of their individual counts. A ratio of at least 80% produces a non-scoring
+hint. Inspect the commits: do they reflect a shared contract or bulk edits?
+
 ## Exercise 3: Enforcing Architectural Intent with `arcade-guard` (20 minutes)
 
 Architectural recovery shows the *as-implemented* architecture; `arcade-guard` checks it deterministically against your *intended* architecture (`architecture.spec.json`).

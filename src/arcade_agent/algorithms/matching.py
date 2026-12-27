@@ -5,9 +5,16 @@ one-to-one matching between components of two architectures.
 """
 
 import numpy as np
+from numpy.typing import NDArray
 from scipy.optimize import linear_sum_assignment
 
 from arcade_agent.algorithms.architecture import Architecture
+
+
+def maximum_matching_weight(weights: NDArray[np.int64]) -> int:
+    """Return the weight of an optimal one-to-one assignment, including rectangular cases."""
+    rows, columns = linear_sum_assignment(weights, maximize=True)
+    return int(weights[rows, columns].sum())
 
 
 def match_components(

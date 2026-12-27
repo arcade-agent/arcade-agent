@@ -1,5 +1,7 @@
 """Tool: Detect architectural smells."""
 
+import logging
+
 from arcade_agent.algorithms.architecture import Architecture
 from arcade_agent.algorithms.concern import (
     detect_concern_overload,
@@ -9,6 +11,7 @@ from arcade_agent.algorithms.concern import (
     detect_unused_components,
 )
 from arcade_agent.algorithms.cycles import detect_dependency_cycles
+from arcade_agent.algorithms.logical_coupling import detect_logical_coupling
 from arcade_agent.algorithms.smells import SmellInstance, SmellType
 from arcade_agent.algorithms.structural_smells import (
     detect_functionality_overload,
@@ -17,6 +20,7 @@ from arcade_agent.algorithms.structural_smells import (
     detect_unstable_dependency,
 )
 from arcade_agent.parsers.graph import DependencyGraph
+from arcade_agent.source.history import DEFAULT_MAX_COMMITS, read_history
 from arcade_agent.tools.registry import tool
 
 
@@ -30,6 +34,10 @@ def detect_smells(
     use_llm: bool = False,
     *,
     types: list[str] | None = None,
+    include_history: bool = False,
+    source_path: str = "",
+    max_commits: int = DEFAULT_MAX_COMMITS,
+    notes: list[str] | None = None,
 ) -> list[SmellInstance]:
     """Detect architectural smells in the recovered architecture.
 
@@ -44,6 +52,7 @@ def detect_smells(
     7. Functionality Overload: Component size well above the median
     8. Lego Syndrome: Clusters of small, highly coupled components
     9. Unstable Dependency: Dependencies pointing toward higher instability
+    10. Logical Coupling: Repeated co-changes without a direct dependency (opt-in)
 
     When ``use_llm=True``, smell types 2 and 3 are detected by sending the
     architecture to Claude CLI for semantic analysis instead of using
@@ -55,7 +64,11 @@ def detect_smells(
         dep_graph: The dependency graph.
         use_llm: Use Claude CLI for concern-based smell detection (default: False).
         types: Exact SmellType values to include, e.g. ["Unstable Dependency"].
-            None runs all checks. An empty list runs none.
+            None selects all types. An empty list runs none.
+        include_history: Read Git history only when Logical Coupling is selected.
+        source_path: Same source directory as parse(), required for history.
+        max_commits: First-parent history window ending at HEAD.
+        notes: Optional report notes for skipped history checks (otherwise logged).
 
     Returns:
         List of SmellInstance objects.
@@ -269,5 +282,15 @@ def detect_smells(
                 "otherwise exclude it from analysis or document why it stands alone."
             ),
         ))
+
+    if include_history and SmellType.LOGICAL_COUPLING in selected:
+        history = read_history(source_path, max_commits)
+        if history.note:
+            if notes is not None:
+                notes.append(history.note)
+            else:
+                logging.getLogger(__name__).warning(history.note)
+        else:
+            smells.extend(detect_logical_coupling(architecture, dep_graph, history))
 
     return smells

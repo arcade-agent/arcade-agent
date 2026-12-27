@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from arcade_agent import __version__
 from arcade_agent.models.architecture import Architecture, Component
 from arcade_agent.models.graph import DependencyGraph, Edge, Entity
 from arcade_agent.models.metrics import MetricResult
@@ -89,6 +90,7 @@ def test_diff_no_baseline(sample_arch, sample_graph, sample_metrics):
     assert "## Architecture Drift Report" in report
     assert "<!-- arcade-agent-drift-report -->" in report
     assert "Drift from Baseline" not in report
+    assert "a2a distance" not in report
     assert "### Metrics" in report
     assert "RCI" in report
     assert "0.75" in report
@@ -179,6 +181,7 @@ def test_diff_with_baseline(sample_arch, sample_graph, sample_metrics):
     )
     assert "### Drift from Baseline" in report
     assert "Similarity" in report
+    assert "| a2a distance (operations) | — | 0 | — |" in report
     assert f"{drift['overall_similarity']:.2f}" in report
     assert "No architectural changes since the baseline." in report
 
@@ -401,6 +404,22 @@ def diff_args(tmp_path: Path) -> list[str]:
     )
     baseline = tmp_path / "base.json"
     return ["--source", str(source), "--language", "python", "--baseline", str(baseline)]
+
+
+def test_a2a_uses_versioned_baselines(diff_args, tmp_path, capsys):
+    main([*diff_args, "--update-baseline"])
+    path = tmp_path / "base.json"
+    baseline, metrics = load_architecture(path)
+    assert baseline.metadata["analyzer_version"] == __version__
+    assert baseline.metadata["schema_version"] == "1.0"
+    baseline.metadata.update(analyzer_version="old", schema_version="old")
+    baseline.components[0].entities.append("deleted")
+    save_architecture(baseline, path, metrics)
+    main(diff_args)
+    report = capsys.readouterr().out
+    assert "Analyzer versions differ" in report
+    assert "schema version" in report
+    assert "| a2a distance (operations) | — | 2 | — |" in report
 
 
 def test_smell_gate_reports_new_cycle_before_failing(

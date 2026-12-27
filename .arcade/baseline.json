@@ -1,13 +1,24 @@
 {
   "algorithm": "pkg",
-  "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (13 entities reassigned).",
+  "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (14 entities reassigned).",
   "metadata": {
+    "analyzer_version": "0.7.0",
+    "schema_version": "1.0",
     "analysis_profile": "arcade-self-dogfood-v1",
     "scoring_smells": [
       [
         "Concern Overload",
         [
           "Tools"
+        ]
+      ],
+      [
+        "Dependency Cycle",
+        [
+          "Algorithms",
+          "Cache",
+          "Serialization",
+          "Source"
         ]
       ],
       [
@@ -74,10 +85,14 @@
         "arcade_agent.algorithms.llm.ask_claude",
         "arcade_agent.algorithms.llm.ask_claude_json",
         "arcade_agent.algorithms.llm.is_llm_disabled",
+        "arcade_agent.algorithms.logical_coupling.detect_logical_coupling",
         "arcade_agent.algorithms.matching.compute_a2a_similarity",
         "arcade_agent.algorithms.matching.compute_matched_similarity",
         "arcade_agent.algorithms.matching.match_components",
+        "arcade_agent.algorithms.matching.maximum_matching_weight",
         "arcade_agent.algorithms.metrics.MetricResult",
+        "arcade_agent.algorithms.metrics.a2a",
+        "arcade_agent.algorithms.metrics.mojofm",
         "arcade_agent.algorithms.provenance.Flow",
         "arcade_agent.algorithms.provenance.Merge",
         "arcade_agent.algorithms.provenance.Rewrite",
@@ -187,6 +202,7 @@
       "responsibility": "Entities in parsers",
       "entities": [
         "arcade_agent.algorithms.conformance.component_edges",
+        "arcade_agent.algorithms.conformance.spec_drift",
         "arcade_agent.algorithms.l2_eligibility.is_l2_eligible",
         "arcade_agent.models.graph",
         "arcade_agent.parsers.base.LanguageParser",
@@ -271,6 +287,8 @@
         "arcade_agent.source.filtering.exclusion_cache_namespace",
         "arcade_agent.source.filtering.is_excluded_source_path",
         "arcade_agent.source.filtering.normalize_exclude_dirs",
+        "arcade_agent.source.history.History",
+        "arcade_agent.source.history.read_history",
         "arcade_agent.source.ingest.IngestedRepo",
         "arcade_agent.source.ingest.ingest",
         "arcade_agent.source.parse.detect_languages_from_files",
@@ -315,19 +333,19 @@
     }
   ],
   "metrics": {
-    "RCI": 0.5477,
-    "TurboMQ": 5.1909,
-    "BasicMQ": 0.3993,
-    "IntraConnectivity": 0.1039,
-    "InterConnectivity": 0.0365,
+    "RCI": 0.5467,
+    "TurboMQ": 5.1318,
+    "BasicMQ": 0.3948,
+    "IntraConnectivity": 0.1036,
+    "InterConnectivity": 0.0357,
     "TwoWayPairRatio": 0.0,
-    "DependencyHealth": 0.9799,
-    "ComponentBalance": 0.3981,
+    "DependencyHealth": 0.9804,
+    "ComponentBalance": 0.3929,
     "HubBalance": 0.4167,
-    "BoundaryClarity": 0.9295,
-    "DependencyDistribution": 0.6154,
-    "SmellDiscipline": 0.9308,
-    "PrincipleAlignmentScore": 0.8321,
-    "BalancedArchitectureScore": 0.6565
+    "BoundaryClarity": 0.9231,
+    "DependencyDistribution": 0.6186,
+    "SmellDiscipline": 0.7462,
+    "PrincipleAlignmentScore": 0.7902,
+    "BalancedArchitectureScore": 0.6125
   }
 }
