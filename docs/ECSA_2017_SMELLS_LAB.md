@@ -55,7 +55,7 @@ arcade-log-analysis-summary out_acdc.json
 
 ## Exercise 2: Detecting & Verifying ECSA 2017 Architectural Smells (25 minutes)
 
-These snapshot checks cover part of the ECSA 2017 architectural smell catalog (see [#86](https://github.com/arcade-agent/arcade-agent/issues/86)):
+These snapshot checks include smells from the ECSA 2017 catalog ([#86](https://github.com/arcade-agent/arcade-agent/issues/86)) and Unstable Dependency from [Arcelli Fontana et al., *Arcan: A tool for architectural smells detection* (2017)](https://doi.org/10.1109/ICSAW.2017.16).
 
 | Smell | Code | Detection Mechanism (Default Offline Mode) | Affects Quality Score? |
 | --- | --- | --- | --- |
@@ -64,6 +64,10 @@ These snapshot checks cover part of the ECSA 2017 architectural smell catalog (s
 | **Scattered Parasitic Functionality** | SPF | Shared-concern evidence spread across multiple unrelated components | Yes |
 | **Link / Upstream Overload** | BUO | Excessive component fan-in / fan-out relative to graph topology | Yes |
 | **Unused Component** | — | Component with zero incoming and zero outgoing inter-component edges (multi-component systems) | No (`scoring_eligible=False`; cleanup hint) |
+| **Sloppy Delegation** | — | At least 80% of 4 or more observed outgoing call edges target one component, with at most one internal dependency | No |
+| **Functionality Overload** | — | Entity count exceeds three times the median component size | No |
+| **Lego Syndrome** | — | At least three connected components each have fewer than three entities and above-median distinct neighbor counts, ignoring edge direction | No |
+| **Unstable Dependency** | — | A component depends on a peer with strictly higher instability, measured as fan-out divided by total fan-in and fan-out | No |
 
 **Tasks:**
 
@@ -71,6 +75,7 @@ These snapshot checks cover part of the ECSA 2017 architectural smell catalog (s
 2. Pick **two** reported smells and verify them directly in the source code:
    - For a **Dependency Cycle (BDC)**: trace the exact import/call edges forming the cycle. Is it a *code-level* cycle (fixable by inverting a single helper/import) or an *architecture-level* cycle (shared domain types requiring an extracted interface component)?
    - For an **Unused Component** or **Concern Overload (BCO)**: determine whether it is genuine dead/overloaded code or an intentional boundary (e.g., standalone CLI entry point or public facade).
+   - For **Sloppy Delegation**, check call coverage and look for an intentional facade. For **Unstable Dependency**, count distinct incoming and outgoing component edges at both ends of the reported dependency and verify the comparison.
 3. Propose a concrete, minimal refactoring plan for one verified smell without breaking public APIs.
 
 ---

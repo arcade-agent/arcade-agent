@@ -2,6 +2,7 @@
 
 import subprocess
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -46,6 +47,24 @@ def model(**files: str) -> tuple[Architecture, DependencyGraph]:
     return Architecture([Component(c, "", fqns) for c, fqns in members.items()]), graph
 
 
+@pytest.mark.parametrize(("include_history", "types"), [
+    (True, ["Unused Component"]),
+    (True, []),
+    (False, ["Logical Coupling"]),
+])
+def test_history_requires_both_opt_in_and_selection(
+    include_history: bool, types: list[str],
+) -> None:
+    with patch("arcade_agent.tools.detect_smells.read_history") as read_history:
+        result = detect_smells(
+            *model(A="A", B="B"), include_history=include_history, types=types,
+        )
+    read_history.assert_not_called()
+    assert [s.smell_type for s in result] == (
+        ["Unused Component"] * 2 if "Unused Component" in types else []
+    )
+
+
 def test_history_is_opt_in_and_rename_aware(tmp_path: Path) -> None:
     git(tmp_path, "init")
     git(tmp_path, "config", "log.showRoot", "false")
@@ -64,6 +83,9 @@ def test_history_is_opt_in_and_rename_aware(tmp_path: Path) -> None:
     assert [s.affected_components for s in pairs] == [["A", "B"]]
     assert "3 commits" in pairs[0].description
     assert not pairs[0].scoring_eligible
+    assert detect_smells(
+        arch, graph, include_history=True, source_path=str(src), types=["Logical Coupling"],
+    ) == pairs
     assert not any(
         s.smell_type == "Logical Coupling"
         for s in detect_smells(

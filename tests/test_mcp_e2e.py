@@ -94,6 +94,23 @@ class TestMcpE2E:
         assert recover_result["num_components"] > 0
         assert recover_result["type"] == "Architecture"
 
+    def test_detect_smells_respects_requested_types(self, server):
+        from arcade_agent.algorithms.architecture import Architecture, Component
+        from arcade_agent.parsers.graph import DependencyGraph
+        from arcade_agent.tools.adapters.mcp import _store
+
+        arch = Architecture([
+            Component("A", "", ["A"]), Component("B", "", ["B"]),
+            Component("C", "", ["C1", "C2", "C3", "C4"]),
+        ])
+        result = _call(server, "detect_smells", {
+            "architecture": _store(arch, "Architecture"),
+            "dep_graph": _store(DependencyGraph(), "DependencyGraph"),
+            "types": ["Functionality Overload"],
+        })
+        assert result["num_smells"] == 1
+        assert result["smells"][0]["smell_type"] == "Functionality Overload"
+
     def test_async_analyze_returns_reusable_pipeline_sessions(self, server):
         from arcade_agent.tools.adapters.mcp import _session
 
