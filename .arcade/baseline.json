@@ -108,6 +108,10 @@
         "arcade_agent.algorithms.smells.SmellInstance",
         "arcade_agent.algorithms.smells.SmellType",
         "arcade_agent.algorithms.smells.attribute_smell_files",
+        "arcade_agent.algorithms.structural_smells.detect_functionality_overload",
+        "arcade_agent.algorithms.structural_smells.detect_lego_syndrome",
+        "arcade_agent.algorithms.structural_smells.detect_sloppy_delegation",
+        "arcade_agent.algorithms.structural_smells.detect_unstable_dependency",
         "arcade_agent.algorithms.traversal.adjacency_with_relations",
         "arcade_agent.algorithms.traversal.walk_cone",
         "arcade_agent.exporters.html.AlgorithmResult",
@@ -333,19 +337,19 @@
     }
   ],
   "metrics": {
-    "RCI": 0.5467,
-    "TurboMQ": 5.1318,
-    "BasicMQ": 0.3948,
+    "RCI": 0.5491,
+    "TurboMQ": 5.1266,
+    "BasicMQ": 0.3944,
     "IntraConnectivity": 0.1036,
     "InterConnectivity": 0.0357,
     "TwoWayPairRatio": 0.0,
     "DependencyHealth": 0.9804,
-    "ComponentBalance": 0.3929,
+    "ComponentBalance": 0.3873,
     "HubBalance": 0.4167,
     "BoundaryClarity": 0.9231,
     "DependencyDistribution": 0.6186,
     "SmellDiscipline": 0.7462,
-    "PrincipleAlignmentScore": 0.7902,
-    "BalancedArchitectureScore": 0.6125
+    "PrincipleAlignmentScore": 0.7896,
+    "BalancedArchitectureScore": 0.6126
   }
 }
