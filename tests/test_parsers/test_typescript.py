@@ -2,12 +2,18 @@
 
 import json
 import os
+from pathlib import Path
 
 import pytest
 
 ts = pytest.importorskip("tree_sitter_typescript")
 import arcade_agent.parsers.typescript as typescript_parser  # noqa: E402
+from arcade_agent.algorithms.coupling import graph_quality_context  # noqa: E402
 from arcade_agent.parsers.typescript import TypeScriptParser  # noqa: E402
+from arcade_agent.source.detectors.js_workspace import (  # noqa: E402
+    JsPackage,
+    detect_js_packages,
+)
 from arcade_agent.tools.parse import parse  # noqa: E402
 
 
@@ -792,3 +798,80 @@ def test_instance_exports_resolve_to_their_class(tmp_path):
     assert ("routes.users.list", "repositories.articles.TagRepository", "import") in edges
     assert ("routes.users.list", "repositories.comments.CommentRepository", "import") in edges
     assert ("routes.store.read", "repositories.store.Store", "import") in edges
+
+
+TS_WORKSPACE = Path(__file__).resolve().parents[1] / "fixtures" / "ts_workspace"
+
+
+def test_ts_workspace_fixture_declares_both_packages():
+    assert detect_js_packages(TS_WORKSPACE) == [
+        JsPackage("packages/app", "@ts-workspace/app"),
+        JsPackage("packages/core", "@ts-workspace/core"),
+    ]
+
+
+def test_ts_workspace_fixture_resolves_aliases_and_barrels():
+    graph = parse(str(TS_WORKSPACE), language="typescript", use_cache=False)
+    edges = set(graph.to_edge_tuples())
+
+    controller = "packages.app.src.userController.UserController"
+    user = "packages.core.src.models.user.User"
+    repository = "packages.core.src.services.userRepository.UserRepository"
+    in_memory = "packages.core.src.services.userRepository.InMemoryUserRepository"
+    # Cross-package imports through the @core/* alias land on the declaring modules,
+    # not on the barrels that re-export them.
+    assert (controller, user, "import") in edges
+    assert (controller, repository, "import") in edges
+    assert (controller, in_memory, "import") in edges
+    assert (f"{controller}.register", user, "import") in edges
+    # Named and star re-exports in the barrels link to what they re-export.
+    assert ("packages.core.src.models", user, "import") in edges
+    assert ("packages.core.src.services", in_memory, "import") in edges
+    assert ("packages.core.src", "packages.core.src.models", "import") in edges
+    assert ("packages.core.src", "packages.core.src.services", "import") in edges
+    assert ("packages.app.src", controller, "import") in edges
+    assert (in_memory, repository, "implements") in edges
+
+    summary = _resolution_summary(graph)
+    assert summary["configuration_errors"] == []
+    assert summary["configuration_errors_affect_resolution"] is False
+    assert summary["resolved_by"] == {"relative": 6, "tsconfig_paths": 2}
+    assert summary["unresolved_local"] == 0
+    assert summary["unlinked_local"] == 0
+    assert summary["external"] == 0
+
+    assert graph_quality_context(graph) == {
+        "status": "complete_for_discovered_imports",
+        "dependency_resolution": {
+            "typescript": {
+                "import_specifiers": 8,
+                "resolved_local": 8,
+                "external": 0,
+                "unresolved_local": 0,
+                "linked_local": 8,
+                "unlinked_local": 0,
+                "local_resolution_rate": 1.0,
+                "local_edge_rate": 1.0,
+                "configuration_error_count": 0,
+                "metrics_qualified": False,
+            },
+        },
+    }
+
+
+def test_ts_workspace_fixture_excludes_test_files_by_default():
+    spec = "packages.app.__tests__.userController.test.UserControllerSpec"
+
+    graph = parse(str(TS_WORKSPACE), language="typescript", use_cache=False)
+    assert not any(entity.file_path.endswith(".test.ts") for entity in graph.entities.values())
+    assert spec not in graph.entities
+
+    with_tests = parse(
+        str(TS_WORKSPACE), language="typescript", use_cache=False, exclude_tests=False
+    )
+    assert spec in with_tests.entities
+    assert (
+        spec,
+        "packages.app.src.userController.UserController",
+        "import",
+    ) in set(with_tests.to_edge_tuples())

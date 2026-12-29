@@ -1,0 +1,7 @@
+{
+  "name": "@ts-workspace/app",
+  "private": true,
+  "dependencies": {
+    "@ts-workspace/core": "workspace:*"
+  }
+}
