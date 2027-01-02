@@ -2,7 +2,7 @@
   "algorithm": "pkg",
   "rationale": "Package-based grouping (depth=1 after common prefix 'arcade_agent') with dependency-affinity facade refinement (14 entities reassigned).",
   "metadata": {
-    "analyzer_version": "0.7.0",
+    "analyzer_version": "0.8.0",
     "schema_version": "1.0",
     "analysis_profile": "arcade-self-dogfood-v1",
     "scoring_smells": [
